@@ -471,7 +471,10 @@ function norm(p){
   if(p.lab){for(const l of p.lab){const o=day(l.date);if(l.wbc)o.wbc=l.wbc;if(l.pmn)o.pmn=l.pmn;if(l.cr)o.scr=l.cr;add(o,'lab',[['hb','Hb'],['plt','Plt'],['bun','BUN'],['crp','CRP'],['pct','PCT'],['lac','Lactate'],['alb','Alb']].filter(x=>l[x[0]]).map(x=>x[1]+' '+l[x[0]]).concat(l.other?[l.other]:[]).join(', '))}delete p.lab}
   return p}
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LK)||'[]').map(norm)}catch(e){return[]}}
-function lsSave(){try{localStorage.setItem(LK,JSON.stringify(pts.filter(p=>!p.demo)))}catch(e){}}
+/* patients are kept twice on the device: localStorage (fast, read at start) and IndexedDB (committed to disk at once; iPad home-screen apps can lose recent localStorage writes when closed) */
+const DDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('idreview-data',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbPts(v){const d=await DDB();return new Promise((ok,no)=>{const t=d.transaction('kv',v?'readwrite':'readonly'),st=t.objectStore('kv');const q=v?st.put(v,'patients'):st.get('patients');t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})}
+function lsSave(){const at=Date.now(),txt=JSON.stringify(pts.filter(p=>!p.demo));try{localStorage.setItem(LK,txt);localStorage.setItem(LK+'.at',String(at))}catch(e){}idbPts({at,txt}).catch(()=>{})}
 function setSync(t){$('#sync').textContent=t}
 async function put(p){
   if(p.demo){p.demo=false;p.sample=true}
@@ -1218,7 +1221,10 @@ function summary(){const p=cur,L=[];const f=d=>th(d,{day:'numeric',month:'short'
 pts=lsLoad();if(!pts.length)pts=[demo()];
 addEventListener('hashchange',()=>route());
 route();
-initDb();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pts.some(p=>!p.demo))lsSave()});
+idbPts().then(v=>{if(!v||!v.txt||mode==='db')return;const lat=+(localStorage.getItem(LK+'.at')||0);if(v.at<=lat&&lsLoad().length)return;
+  let a;try{a=JSON.parse(v.txt).map(norm)}catch(e){return}if(!a.length)return;pts=a;try{localStorage.setItem(LK,v.txt);localStorage.setItem(LK+'.at',String(v.at))}catch(e){}const keep=cur&&cur.id;cur=null;route(keep)}).catch(()=>{}).finally(initDb);
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
