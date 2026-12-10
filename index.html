@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ID review">
+<meta name="theme-color" content="#00a86b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>ID case review</title>
+<meta name="claude:search" content="A ward flowsheet for reviewing infectious disease cases. Enter a patient's HN, bed, admit date, sex, age, weight, height, underlying diseases from a pick list, past infections by date, source and organism, past admissions and past antibiotic courses with day counts, and a day-by-day grid runs from admission to today. Tap any cell to record fever, symptoms, creatinine, CBC, lactate, urinalysis with normal ranges, Gram stain by specimen and morphology, chest X-ray and physical exam by system; creatinine clearance and ANC are calculated automatically. Antibiotic courses show as bars with dose changes, discharge antibiotics calculate days from tablets, cases can be closed and readmitted by HN with history carried over, cultures by specimen source with susceptibilities, and photos such as Gram stains or wounds can be attached to a day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
+<style>
+[hidden]{display:none!important}
+/* VOICE work: a clinical flowsheet for ward rounds, dense and calm
+   IDEA the paper ICU flowsheet / antibiotic chart clipped to the bed: one column per hospital day, one row per parameter
+   PICTURE the live flowsheet itself: antibiotic bars, culture tags, values coloured when abnormal
+   COLOUR white ground, emerald for antibiotics, pale pink and rose for cultures and abnormal values, black ink; night #04140d
+   TYPE Schibsted Grotesk 800 + IBM Plex Sans Thai
+   LAYOUT patient strip + background boxes, flowsheet full width, review lists under it; a drawer for editing a day */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0f0d,#e8f3ee);--mut:light-dark(#56665f,#9bb5aa);--line:light-dark(#e1e7e4,#1d3a2e);--soft:light-dark(#f2f7f4,#0a2219);--em:#00a86b;--emd:light-dark(#007a4e,#3fd69a);--emt:light-dark(#d4f3e5,#0d3a28);--pink:light-dark(#ffd6e0,#4c1a2c);--rose:light-dark(#c2185b,#ff7aa5);--amb:light-dark(#fff1c2,#3d3210);--blue:light-dark(#1f5fbf,#8db8ff);--cw:104px;--lw:150px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'Schibsted Grotesk','IBM Plex Sans Thai',system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:var(--em);color:#fff;padding:12px max(4vw,16px);display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.top b{font-weight:800;font-size:20px}
+.top .sp{flex:1}
+.top small{font-size:13px;opacity:.92}
+.wrap{max-width:1400px;margin:0 auto;padding:18px max(3vw,16px) 60px}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.08;letter-spacing:-.02em;margin:0 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.mut{color:var(--mut)}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.em{background:var(--em);border-color:var(--em);color:#fff}
+.btn.ghost{border-color:var(--line)}
+.btn.danger{border-color:var(--rose);color:var(--rose)}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+textarea{min-height:64px;resize:vertical}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:600;align-content:start}
+label.f .u{font-weight:400;color:var(--mut)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;background:var(--bg);text-align:left;display:grid;gap:4px}
+@media(hover:hover){.card:hover{border-color:var(--em)}}
+.card .hn{font-weight:800;font-size:18px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--emt);color:var(--emd);margin:2px 4px 0 0;white-space:nowrap}
+.tag.r{background:var(--pink);color:var(--rose)}
+.ph{display:flex;gap:12px 24px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.ph .meta{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:15px}
+.ph .meta b{font-weight:800}
+.acts.bot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:28px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+.ph .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.bg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.bg button{background:var(--bg);border:0;text-align:left;padding:8px 12px;cursor:pointer;font-size:14px;line-height:1.35}
+@media(hover:hover){.bg button:hover{background:var(--soft)}}
+.bg span{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.bg .al{background:var(--pink)}
+.bg .al span{color:var(--rose)}
+.bg strong{font-size:18px;font-weight:800}
+.tlw{overflow:auto;max-height:min(80vh,1100px);border:1.5px solid var(--line);border-radius:14px;background:var(--bg);overscroll-behavior-x:contain}
+.tl{display:grid;width:max-content;grid-template-columns:var(--lw) repeat(var(--n),var(--cw))}
+.lab{position:sticky;left:0;z-index:2;background:var(--soft);border-right:1.5px solid var(--line);border-bottom:1px solid var(--line);padding:5px 10px;font-size:14px;font-weight:600;line-height:1.2;display:flex;flex-direction:column;justify-content:center}
+.lab small{font-size:13px;font-weight:400;color:var(--mut)}
+.lab.calc{font-style:italic}
+.gh{position:sticky;left:0;z-index:2;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;padding:5px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;border:0;text-align:left;cursor:pointer}
+.gh.nc{cursor:default}
+.gh i{font-style:normal;font-size:18px;line-height:1}
+.gf{background:color-mix(in srgb,var(--ink) 7%,var(--bg));border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);padding:5px 10px;cursor:pointer;display:flex;align-items:center}
+.gf.nc{cursor:default}
+.corner{position:sticky;left:0;top:0;z-index:5;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;padding:6px 10px;display:flex;align-items:center}
+.dh{position:sticky;top:0;z-index:3;border:0;border-bottom:1.5px solid var(--line);border-left:1px solid var(--line);background:var(--bg);padding:6px 2px;cursor:pointer;text-align:center;line-height:1.15;font-size:13px;color:var(--mut)}
+.dh b{display:block;font-size:15px;color:var(--ink);font-weight:800}
+.dh.tdy{background:var(--emt)}
+.c{border:0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:none;padding:5px 6px;font-size:14px;cursor:pointer;text-align:center;min-height:36px;line-height:1.3}
+@media(hover:hover){.c:hover{background:color-mix(in srgb,var(--blue) 8%,transparent)}}
+.c.tx{text-align:left;font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.c.v{font-weight:600}
+.c.calc{display:flex;align-items:center;justify-content:center;cursor:default;color:var(--mut);font-weight:600}
+.c.tdy{background:color-mix(in srgb,var(--em) 7%,transparent)}
+.c.hi{background:var(--pink);color:var(--rose)}
+.c.hi2{background:var(--rose);color:#fff}
+.c.mid{background:var(--amb)}
+.trk{display:grid;grid-template-columns:repeat(var(--n),var(--cw));grid-auto-rows:minmax(30px,auto);gap:4px 0;padding:5px 0;border-bottom:1px solid var(--line);cursor:cell;position:relative;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px var(--cw))}
+.td{position:absolute;top:0;bottom:0;width:var(--cw);left:calc(var(--cw) * var(--i));background:color-mix(in srgb,var(--em) 7%,transparent);pointer-events:none}
+.bar{grid-row:1;display:flex;height:30px;margin:0 3px;border-radius:7px;overflow:hidden;cursor:pointer;border:0;padding:0;background:none;z-index:1}
+.bar.on{border-top-right-radius:0;border-bottom-right-radius:0}
+.seg{background:var(--em);color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;padding:0 7px;white-space:nowrap;overflow:hidden;border-left:2px solid var(--bg)}
+.seg:first-child{border-left:0}
+.seg:nth-child(even){background:var(--emd)}
+.bar.on .seg:last-child{background-image:linear-gradient(90deg,transparent 75%,color-mix(in srgb,var(--em) 40%,var(--bg)))}
+.it{margin:0 3px;border-radius:6px;font-size:13px;line-height:1.2;padding:4px 5px;cursor:pointer;border:1.5px solid transparent;text-align:left;overflow:hidden;z-index:1;background:var(--soft)}
+.it b{display:block;font-weight:800}
+.it.pos{background:var(--rose);color:#fff}
+.it.neg{color:var(--mut)}
+.it.pend{background:var(--bg);border-color:var(--rose);color:var(--rose)}
+.it.cont{background:var(--bg);border:1.5px dashed var(--mut);color:var(--mut)}
+.emp{color:var(--mut);font-size:13px;padding:0 10px;grid-column:1/-1;align-self:center;pointer-events:none;position:sticky;left:var(--lw)}
+.hint{font-size:13px;color:var(--mut);margin:6px 2px 22px}
+.rev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.ent{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:var(--bg);text-align:left;width:100%}
+@media(hover:hover){.ent:hover{border-color:var(--em)}}
+.ent .x{flex:1}
+.ent .k{font-size:13px;color:var(--mut)}
+.ent .t{font-weight:600}
+.sus{font-size:13px;margin-top:4px;display:flex;flex-wrap:wrap;gap:4px}
+.sus span{padding:1px 7px;border-radius:5px;background:var(--soft)}
+.sus .R{background:var(--pink);color:var(--rose);font-weight:600}
+.sus .S{background:var(--emt);color:var(--emd)}
+.none{color:var(--mut);font-size:15px;padding:6px 0}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow-y:auto}
+.md{background:var(--bg);border-radius:16px;width:min(680px,100%);padding:18px}
+.ov.side{padding:0;justify-content:flex-end;align-items:stretch;overflow:hidden}
+.ov.side .md{border-radius:0;width:min(560px,100%);height:100%;overflow-y:auto;padding:0}
+.ov.side .mh{position:sticky;top:0;background:var(--bg);z-index:2;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.ov.side form{padding:14px 18px 0}
+.ov.side .mdf{position:sticky;bottom:0;background:var(--bg);padding:12px 0 14px}
+.ov:not(.side) .md{max-height:calc(100dvh - 8vh);overflow-y:auto;overscroll-behavior:contain}
+.addrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+.addrow .pegrp{display:inline-flex;flex-wrap:wrap;gap:6px;padding:3px;border-radius:99px;background:var(--soft)}
+.addrow button.on{border-style:solid;color:var(--ink);font-weight:700}
+.addrow span{font-size:13px;font-weight:700;color:var(--mut);margin-right:2px}
+.addrow button{border:1px dashed var(--line);background:none;border-radius:99px;padding:5px 11px;font-size:13px;color:var(--mut);cursor:pointer}
+.c.calc.man{font-style:normal;font-weight:800}
+.unpin{float:right;border:0;background:none;color:var(--mut);font-size:15px;line-height:1;cursor:pointer;padding:0 0 0 6px}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer;background:var(--soft)}
+.thumbs img.on{border-color:var(--em)}
+.pv{display:grid;gap:8px}
+.pvimg{background:#111;border-radius:10px;overflow:auto;max-height:62vh;display:flex;justify-content:center;align-items:center;min-height:200px;cursor:zoom-in}
+.pvimg img{max-width:100%;max-height:62vh;display:block}
+.pvimg.zoom{cursor:zoom-out;display:block}
+.pvimg.zoom img{max-width:none;max-height:none;width:200%}
+.pvcap{font-size:15px;font-weight:600}
+.it.ph{background:color-mix(in srgb,var(--blue) 12%,var(--bg));color:var(--ink)}
+.mtop{position:sticky;top:-18px;z-index:3;background:var(--bg);display:flex;gap:10px;align-items:center;margin:-18px -18px 12px;padding:14px 18px 10px;border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}
+.mtop h3{margin:0!important;flex:1;min-width:0}
+.mhr{display:flex;gap:10px;align-items:flex-start}
+.msave{flex:none;min-height:40px;padding:6px 18px}
+.md h3{margin:0 0 10px;font-size:22px;font-weight:800;line-height:1.15}
+.md form{display:grid;gap:14px}
+.mdf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card{padding:0;display:flex;flex-direction:column;cursor:default}
+.cbody{border:0;background:none;text-align:left;padding:14px 16px 10px;display:grid;gap:4px;cursor:pointer;flex:1;color:inherit;border-radius:14px}
+.ctoday{margin:0 12px 12px;align-self:flex-start}
+.cdel{position:absolute;right:12px;bottom:12px;color:var(--rose)}
+.card{position:relative}
+.cal{display:grid;gap:3px;margin-top:6px}
+.ca{font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;line-height:1.35}
+.alerts{display:grid;gap:4px;margin-bottom:10px}
+.alerts .pa{font-size:14px;padding:6px 10px;border-radius:8px;font-weight:600}
+.alerts details summary{font-size:13px;color:var(--mut);cursor:pointer;padding:2px 4px;list-style:none}
+.stat{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.stat button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 10px;font-size:14px;line-height:1.3;text-align:left;cursor:pointer;color:var(--ink)}
+.stat button span{display:block;font-size:11px;color:var(--mut);font-weight:600}
+.stat button b{font-weight:800}
+.stat .al{background:var(--pink);border-color:var(--pink)}
+.stat .al span,.stat .al b{color:var(--rose)}
+details.hist{border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+details.hist>summary{padding:8px 12px;cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;gap:8px;align-items:center}
+details.hist>summary::before{content:'▸';color:var(--mut)}
+details.hist[open]>summary::before{content:'▾'}
+details.hist>summary small{font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.hrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
+.hrow{cursor:pointer}
+@media(hover:hover){.hrow:hover{background:var(--soft)}}
+.flash{outline:3px solid var(--em);outline-offset:4px;border-radius:8px}
+.hrow span{color:var(--mut);font-weight:600;font-size:13px}
+.pa{font-size:15px;font-weight:600;padding:8px 12px;border-radius:10px}
+.xr{background:var(--pink);color:var(--rose)}
+.xa{background:var(--amb);color:light-dark(#5c4300,#ffe08a)}
+.xg{background:var(--emt);color:var(--emd)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:40;min-height:52px;padding:10px 20px;border-radius:99px;box-shadow:0 6px 20px rgb(0 0 0/.25);font-size:16px}
+.wrap{padding-bottom:96px}
+.sir .chip input[value=S]:checked+span{background:var(--em);border-color:var(--em);color:#fff}
+.sir .chip input[value=I]:checked+span{background:#d99a00;border-color:#d99a00;color:#fff}
+.sir .chip input[value=R]:checked+span{background:var(--rose);border-color:var(--rose);color:#fff}
+.it.span{text-align:left}
+.it .cd{display:inline;font-weight:400;font-size:12px;margin-left:6px;opacity:.9}
+.it.open{border-right-style:dashed;border-top-right-radius:0;border-bottom-right-radius:0}
+.interp{display:grid;gap:6px;margin-top:6px}
+.interp .pa{font-size:14px;padding:6px 10px}
+.prev{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--emt);border-radius:10px;padding:10px 12px;font-size:14px}
+.done{margin-top:24px}
+.done summary{cursor:pointer;font-weight:800;font-size:18px;padding:8px 0;min-height:44px}
+.done .cards{opacity:.85}
+.live.big{font-size:17px}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.add{min-height:72px;border-radius:12px;border:0;cursor:pointer;text-align:left;padding:10px 14px;font-weight:800;font-size:17px;line-height:1.2}
+.add small{display:block;font-weight:400;font-size:13px;opacity:.85;margin-top:2px}
+.add.c{background:var(--soft);color:var(--ink)}
+.add.r{background:var(--rose);color:#fff}
+.add.u{background:var(--pink);color:var(--rose)}
+.add.a{background:var(--em);color:#fff}
+.fs{border:0;padding:0;margin:0;display:grid;gap:10px}
+.fs legend{font-weight:800;font-size:15px;padding:0;margin-bottom:8px;display:flex;gap:8px;align-items:center;width:100%}
+.fs legend .btn{margin-left:auto}
+.live{font-size:14px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.pe{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:6px;align-items:center}
+.pe b{font-size:14px}
+.pe textarea{min-height:44px;height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;min-height:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:99px;border:1.5px solid var(--line);font-size:14px;font-weight:600;cursor:pointer}
+.chip input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+.chips.r .chip input:checked+span{background:var(--rose);border-color:var(--rose);color:#fff}
+.chips.g .chip input:checked+span{background:var(--em);border-color:var(--em);color:#fff}
+.susf{display:grid;gap:0;border:1.5px solid var(--line);border-radius:10px}
+.susf:empty{display:none}
+.spl.dv{background:color-mix(in srgb,var(--blue) 14%,var(--bg));color:var(--ink);border-color:color-mix(in srgb,var(--blue) 40%,var(--bg))}
+.spl.ol{border-left-style:dashed;border-top-left-radius:0;border-bottom-left-radius:0}
+.add.d{background:color-mix(in srgb,var(--blue) 16%,var(--bg));color:var(--ink);min-height:56px}
+#esrdB,#devB{display:grid}#devB[hidden]{display:none}
+label.f[hidden]{display:none}#esrdB[hidden]{display:none}
+.srow{grid-template-columns:minmax(0,1fr) auto 30px !important;gap:6px;padding:3px 4px 3px 0;border-top:1px solid var(--line)}
+.srow:first-child{border-top:0}
+.srow input[name=sd]{min-height:36px;border:0;background:none;padding:4px 10px;border-radius:8px}
+.srow input[name=sd]:focus{background:var(--soft)}
+.srow .chips{gap:0;flex-wrap:nowrap}
+.srow .chips .chip span{min-height:32px;width:34px;padding:0;justify-content:center;border-radius:0;font-size:13px;font-weight:800;margin-left:-1.5px}
+.srow .chips .chip:first-child span{border-radius:8px 0 0 8px;margin-left:0}
+.srow .chips .chip:last-child span{border-radius:0 8px 8px 0}
+.srow .xb{min-height:30px;width:30px;border:0;background:none;color:var(--mut);font-size:16px}
+.spl{grid-row:1;height:30px;margin:0 3px;border-radius:7px;border:1.5px solid transparent;padding:0 8px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer;z-index:1;background:var(--soft);color:var(--mut)}
+.spl.x3{background:var(--rose);color:#fff}
+.spl.x2{background:var(--pink);color:var(--rose)}
+.spl.x1{background:var(--amb);color:light-dark(#5c4300,#ffe08a)}
+.spl.rr{background:var(--ink);color:var(--bg)}
+.spl.x0{background:var(--bg);border-color:var(--line)}
+.spl.open{border-top-right-radius:0;border-bottom-right-radius:0}
+.add.s{background:var(--ink);color:var(--bg);min-height:56px}
+.lst{display:grid;gap:8px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) 56px 40px;gap:6px;align-items:end;padding:8px;border-radius:10px;background:var(--soft)}
+.uar{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:end}
+.nv{font-size:13px;color:var(--mut);background:var(--soft);border-radius:8px;padding:6px 10px;align-self:end;min-height:44px;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
+.lrow.gsr{grid-template-columns:minmax(0,1fr) 40px}
+.lrow.gsr .xb{grid-column:2;grid-row:1}
+.lrow.gsr .mini.full{grid-column:1}
+.lrow.inf{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 40px}
+.mini.full{grid-column:1/-1;gap:4px}
+.mini.full input{margin-top:4px}
+.mini [hidden]{display:none}
+.odd{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:var(--bg);border:1.5px solid var(--ink);border-radius:10px;max-height:300px;overflow-y:auto;box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.odd button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;min-height:44px;cursor:pointer;color:var(--ink);font-size:15px;line-height:1.25}
+.odd button small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+@media(hover:hover){.odd button.on,.odd button:hover{background:var(--emt)}}
+.odd .own{border-top:1px solid var(--line);color:var(--mut)}
+.odd .rt{display:inline-block;font-size:12px;font-weight:800;padding:0 6px;border-radius:5px;background:var(--ink);color:var(--bg);margin-left:4px;vertical-align:1px}
+.mini{display:grid;gap:2px;font-size:13px;font-weight:600;color:var(--mut)}
+.lrow .days{font-weight:800;font-size:14px;white-space:nowrap;align-self:center;text-align:right}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.xb{min-height:40px;width:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}
+.chg{font-size:14px;padding:6px 10px;background:var(--soft);border-radius:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sec{font-size:14px;font-weight:800;color:var(--mut)}
+pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:10px;font:14px/1.5 'IBM Plex Sans Thai',system-ui,sans-serif;max-height:60vh;overflow:auto;margin:0}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:60;font-weight:600}
+@media(max-width:760px){.rev{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* iPad polish */
+.pfx{min-height:42px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+.pfx.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html{-webkit-text-size-adjust:100%}
+body{background:light-dark(#f4f7f5,#03100a)}
+button,a,label,.chip span,.c,.bar,.it,.spl,.dh{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
+.top{position:sticky;top:0;z-index:20;padding:calc(10px + env(safe-area-inset-top,0px)) max(3vw,16px,env(safe-area-inset-right,0px)) 10px max(3vw,16px,env(safe-area-inset-left,0px));box-shadow:0 1px 0 rgb(0 0 0/.08)}
+.top b{font-size:19px;letter-spacing:-.01em}
+.wrap{max-width:1320px;padding-top:20px}
+.btn{border-radius:12px;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--bg)}
+h1{font-size:clamp(26px,3.2vw,34px)}
+.ph{margin-bottom:14px}
+.ph .meta{color:var(--mut)}
+.ph .meta b{color:var(--ink)}
+.alerts{gap:6px;margin-bottom:12px}
+.alerts .pa{font-size:15px;padding:10px 14px;border-radius:12px;font-weight:600}
+.stat{gap:8px;margin-bottom:12px}
+.stat button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:52px;font-size:15px}
+.stat button span{font-size:12px;margin-bottom:1px}
+details.hist{background:var(--bg);border-radius:14px}
+details.hist>summary{padding:12px 16px;min-height:48px;font-size:15px}
+.hrow{padding:10px 16px;font-size:15px;grid-template-columns:170px minmax(0,1fr)}
+.tlw{border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0/.04);-webkit-overflow-scrolling:touch;max-height:calc(100dvh - 84px)}
+.corner{background:var(--bg);color:var(--mut);border-bottom:1.5px solid var(--line);border-right:1.5px solid var(--line);font-size:14px}
+.gh{background:light-dark(#e3f4ec,#0c2c20);color:var(--emd);font-size:14px;white-space:nowrap;padding:8px 12px;border-top:1px solid var(--line)}
+.gh i{width:28px;height:28px;border-radius:99px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:18px;color:var(--emd)}
+.gf{background:light-dark(#e3f4ec,#0c2c20);border-top:1px solid var(--line)}
+.lab{background:var(--bg);padding:7px 12px;font-size:14.5px}
+.dh{padding:8px 2px}
+.dh b{font-size:16px}
+.dh.tdy{background:var(--em);color:#fff}
+.dh.tdy b{color:#fff}
+.c{min-height:42px;font-size:14.5px}
+.bar,.spl{height:32px;border-radius:9px}
+.it{border-radius:9px;padding:5px 7px}
+.hint{font-size:14px}
+.addrow{gap:8px;margin:12px 0 6px}
+.addrow button{padding:8px 14px;font-size:14px;min-height:38px;background:var(--bg)}
+.rev{gap:28px}
+.rev h2{font-size:21px}
+.ent{border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgb(0 0 0/.03)}
+.cards{gap:14px}
+.card{border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.cbody{padding:16px 18px 10px}
+.card .hn{font-size:19px}
+.acts.bot .btn{min-height:48px;padding:10px 20px}
+.md{border-radius:20px;padding:20px 22px}
+.mtop{margin:-20px -22px 14px;padding:16px 22px 12px;top:-20px;border-radius:20px 20px 0 0}
+.ov{background:rgb(10 20 15/.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);padding-top:max(4vh,env(safe-area-inset-top,0px))}
+.ov.side .md{padding-bottom:env(safe-area-inset-bottom,0px)}
+.ov.side .mh{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+input,select,textarea{border-radius:10px;border-width:1px;background:var(--bg)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--em);box-shadow:0 0 0 3px color-mix(in srgb,var(--em) 22%,transparent)}
+.chip span{min-height:42px;padding:6px 14px}
+.menu{gap:12px}
+.add{border-radius:14px;min-height:76px}
+.fab{bottom:max(20px,calc(env(safe-area-inset-bottom,0px) + 12px));box-shadow:0 6px 18px rgb(0 120 80/.3)}
+@media(min-width:900px){:root{--cw:112px;--lw:176px}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="top"><b>ID case review</b><small>ฉบับออฟไลน์ · ข้อมูลอยู่ใน iPad เครื่องนี้</small><span class="sp"></span><small id="sync">กำลังเชื่อมต่อที่เก็บข้อมูล…</small></div>
+<main class="wrap" id="app"></main>
+<datalist id="dl-freq"><option>OD</option><option>q24h</option><option>q12h</option><option>q8h</option><option>q6h</option><option>q4h</option><option>BID</option><option>TID</option><option>QID</option><option>stat</option><option>loading</option><option>continuous infusion</option><option>extended infusion q8h</option></datalist>
+<datalist id="dl-drug"><option>Ampicillin</option><option>Amox/clav</option><option>Cefazolin</option><option>Ceftriaxone</option><option>Ceftazidime</option><option>Cefepime</option><option>Pip/tazo</option><option>Cefoperazone/sulbactam</option><option>Meropenem</option><option>Imipenem</option><option>Ertapenem</option><option>Amikacin</option><option>Gentamicin</option><option>Ciprofloxacin</option><option>Levofloxacin</option><option>Co-trimoxazole</option><option>Colistin</option><option>Fosfomycin</option><option>Oxacillin</option><option>Vancomycin</option><option>Linezolid</option><option>Clindamycin</option><option>Erythromycin</option><option>Tigecycline</option><option>Ceftazidime/avibactam</option><option>Fluconazole</option></datalist>
+<script>
+{
+const LK='idreview.patients.v1',PK='idreview.pending.v1',KK='idreview.known.v1';
+const known=()=>{try{return JSON.parse(localStorage.getItem(KK)||'[]')}catch(e){return[]}},setKnown=a=>{try{localStorage.setItem(KK,JSON.stringify([...new Set(a)]))}catch(e){}};
+/* offline: every change is mirrored on this device; what the server has not confirmed waits in a queue and is sent when the connection returns */
+const tmo=(pr,ms=8000)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+const pqGet=()=>{try{const o=JSON.parse(localStorage.getItem(PK)||'{}');return{put:o.put||[],del:o.del||[],img:o.img||[]}}catch(e){return{put:[],del:[],img:[]}}};
+function pq(k,id,on){const o=pqGet();o[k]=o[k].filter(x=>x!==id);if(on)o[k].push(id);try{localStorage.setItem(PK,JSON.stringify(o))}catch(e){}}
+/* photos: kept in the user's private storage, one document per photo; IndexedDB when offline */
+const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('idreview-img',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbDo=async(m,fn)=>{const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('img',m);const q=fn(t.objectStore('img'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})};
+const imgCache={};
+const IMG={
+  async put(id,o){imgCache[id]=o;try{await idbDo('readwrite',st=>st.put(o,id))}catch(e){}if(imgCol){try{await tmo(imgCol.doc(id).set(o));pq('img',id,0);return}catch(e){}}pq('img',id,1)},
+  async get(id){if(imgCache[id])return imgCache[id];let o=null;if(imgCol){try{const sn=await imgCol.doc(id).get();if(sn.exists)o=sn.data()}catch(e){}}if(!o){try{o=await idbDo('readonly',st=>st.get(id))}catch(e){}}if(o)imgCache[id]=o;return o},
+  async del(id){delete imgCache[id];pq('img',id,0);if(imgCol){try{await tmo(imgCol.doc(id).delete())}catch(e){}}try{await idbDo('readwrite',st=>st.delete(id))}catch(e){}}
+};
+function shrink(file,max,q){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('อ่านรูปไม่ได้'))};im.src=u})}
+async function packImg(file){let full=await shrink(file,1400,.72);if(full.length>650000)full=await shrink(file,1000,.6);if(full.length>650000)full=await shrink(file,800,.5);return{full,thumb:await shrink(file,200,.6)}}
+const IMGK=[['gram','Gram stain'],['wound','แผล / ผิวหนัง'],['lab','ผล lab'],['xray','CXR / imaging'],['other','อื่นๆ']];
+const imgKn=k=>((IMGK.find(x=>x[0]===k)||[])[1])||'รูป';
+const SRC=[['H/C','Hemoculture (blood)'],['U/C','Urine'],['S/C','Sputum'],['ETA','Endotracheal aspirate'],['BAL','BAL'],['Pus','Pus / wound'],['CSF','CSF'],['Stool','Stool'],['Pleural','Pleural fluid'],['Ascites','Ascitic fluid'],['Tissue','Tissue'],['Cath','Catheter tip'],['Other','อื่นๆ']];
+const RES=[['pend','Pending'],['neg','No growth'],['pos','Growth'],['cont','Contaminant']];
+const FLAGS=['ESBL','MRSA','CRE','CRAB','CRPA','VRE','MDR','XDR'];
+const PE=[['pe_gen','General'],['pe_heent','HEENT'],['pe_cvs','Heart'],['pe_rs','Lung'],['pe_abd','Abdomen'],['pe_ext','Skin / Ext'],['pe_neuro','Neuro']];
+const BGT=[['allergy','แพ้ยา'],['inf','ประวัติการติดเชื้อ'],['other','ข้อมูลอื่นๆ']];
+const DX=['DM','HT','DLP','CKD','ESRD (HD/CAPD)','CAD','Heart failure','AF','Old CVA','COPD','Asthma','Cirrhosis','HBV','HCV','HIV','Solid cancer','Hematologic malignancy','On chemotherapy','On steroid / immunosuppressant','Transplant','Bedridden','Gout','SLE','BPH','Old TB'];
+/* flowsheet rows after ATB and culture */
+const UA=[['ua_epi','Epithelial cells','/HPF','0–5'],['ua_wbc','WBC','/HPF','0–5']];
+const UAC=[['ua_le','Leukocyte esterase',['neg','trace','1+','2+','3+'],'negative'],['ua_nit','Nitrite',['neg','pos'],'negative'],['ua_bact','Bacteria',['none','few','mod','many'],'none / few']];
+const GSRC=[['Sputum','Sputum'],['Urine','Urine'],['Blood','Blood (H/C)'],['Pus','Pus'],['CSF','CSF'],['Other','อื่นๆ']];
+const GMOR=['GPC clusters','GPC chains','GPC pairs','GNB','GNC','GPB','Yeast','Mixed'];
+const hi1=v=>{const m=String(v||'').match(/[\d.]+/g);return m?Math.max(...m.map(Number)):null};
+function uaTxt(d){const p=[];if(d.ua_wbc)p.push('WBC '+d.ua_wbc);if(d.ua_epi)p.push('Epi '+d.ua_epi);if(d.ua_le)p.push('LE '+d.ua_le);if(d.ua_nit)p.push('Nit '+(d.ua_nit==='pos'?'+':'neg'));if(d.ua_bact)p.push('Bact '+d.ua_bact);if(d.ua)p.push(d.ua);return p.join(' · ')}
+const uaBad=d=>(hi1(d.ua_wbc)>5)||d.ua_nit==='pos'||(d.ua_le&&d.ua_le!=='neg')||['mod','many'].includes(d.ua_bact);
+const gsOne=g=>`${g.src==='Other'?(g.srcx||'อื่นๆ'):g.src||'?'}: ${g.res==='neg'?'ไม่พบเชื้อ':g.res==='pos'?(g.m&&g.m.length?g.m.join(', '):'พบเชื้อ'):'?'}`;
+function gsTxt(d){return (d.gsL||[]).map(gsOne).concat(d.gs?[d.gs]:[]).join('\n')}
+const O2M=[['RA','Room air'],['NC','O₂ cannula'],['Mask','Mask'],['MaskBag','Mask c bag'],['HFNC','HFNC'],['NIV','NIV / BiPAP'],['ETT','ETT (ใส่ท่อ) + vent'],['TT','Tracheostomy']];
+const RRTM=[['HD','HD'],['CRRT','CRRT'],['SLED','SLED'],['CAPD','CAPD'],['APD','APD'],['off','หยุด / ไม่ได้ทำ']];
+const SUPK={o2:['การหายใจ / O₂',O2M],rrt:['RRT / ล้างไต',RRTM]};
+const supCls=(k,m)=>k==='rrt'?(m==='off'?'x0':'rr'):m==='ETT'||m==='TT'?'x3':m==='HFNC'||m==='NIV'?'x2':m==='RA'?'x0':'x1';
+const supName=(k,m)=>((SUPK[k][1].find(x=>x[0]===m)||[])[1])||m;
+const supL=(p,k)=>(p.sup||[]).filter(x=>x.k===k).sort((a,b)=>pd(a.date)-pd(b.date));
+const supAt=(p,k,D)=>{const l=supL(p,k).filter(x=>pd(x.date)<=pd(D));return l[l.length-1]||null};
+const rrtAt=(p,D)=>{const x=supAt(p,'rrt',D);return x&&x.m!=='off'?x.m:''};
+const isTube=m=>m==='ETT'||m==='TT';
+function supLbl(p,x){const l=supL(p,x.k),i=l.indexOf(x),pv=i>0?l[i-1].m:'';
+  if(x.k==='o2'){if(x.m==='ETT'&&pv!=='ETT')return 'Intubate · ETT';if(pv==='ETT'&&!isTube(x.m))return 'Extubate → '+(x.m==='RA'?'RA':supName('o2',x.m));return x.m==='RA'?'RA':supName('o2',x.m)}
+  return x.m==='off'?(pv&&pv!=='off'?'หยุด '+pv:'ไม่ได้ทำ'):x.m}
+const DEV=[['Foley','Foley','Foley catheter'],['NG','NG','NG tube'],['CVC','CVC','Central line (CVC)'],['PICC','PICC','PICC'],['HDcath','DLC/Permcath','DLC / Permcath (HD)'],['Aline','A-line','Arterial line'],['ICD','ICD','ICD / chest drain'],['PCN','PCN','PCN'],['DJ','DJ stent','DJ stent'],['PEG','PEG','PEG / gastrostomy'],['Tenckhoff','Tenckhoff','Tenckhoff (CAPD)'],['Drain','Drain','Drain อื่นๆ'],['Other','อื่นๆ','อื่นๆ (พิมพ์ชื่อ)']];
+const devName=d=>d.t==='Other'?(d.name||'อุปกรณ์'):((DEV.find(x=>x[0]===d.t)||[])[1]||d.t);
+const devOn=(d,D)=>pd(d.start)<=pd(D)&&(!d.end||pd(d.end)>=pd(D));
+const devDays=(d,D)=>{const t=d.end&&pd(d.end)<pd(D)?d.end:D;return (d.pre&&d.auto?'≥':'')+(diff(d.start,t)+1)};
+function devSync(p){p.dev=p.dev||[];const L=p.bg.devL||[];p.dev=p.dev.filter(d=>!(d.auto&&!L.includes(d.t)));L.forEach(t=>{if(!p.dev.some(d=>d.t===t&&d.pre))p.dev.push({id:uid(),t,name:'',site:'',start:p.admit,end:'',pre:1,auto:1,note:''})})}
+const EVT=['Shock','On vasopressor','Hypotension','Cardiac arrest / CPR','PEA','Asystole','VF / pVT','ROSC','Desaturation','Seizure','ซึมลง / AOC','GI bleeding','Death'];
+const EVBAD=['Shock','Cardiac arrest / CPR','PEA','Asystole','VF / pVT','Death'];
+const DAYK=['t','sx','scr','egfr','wbc','pmn','anc','lac','ua_epi','ua_wbc','ua_le','ua_nit','ua_bact','ua','gs','cxr','lab',...PE.map(x=>x[0]),'note'];
+const ROWS=[
+ {g:'ไข้ / อาการ'},
+ {k:'t',l:'ไข้ (Tmax)',u:'°C',num:1,f:v=>v>=39?'hi2':v>=38?'hi':v>=37.5?'mid':''},
+ {k:'ev',l:'เหตุการณ์สำคัญ',u:'shock · arrest',tx:1,show:d=>[(d.ev||[]).join(', '),(d.ev||[]).some(x=>EVBAD.includes(x))?'hi2':(d.ev||[]).length?'hi':''],fo:'sx'},
+ {k:'sx',l:'Clinical symptom',tx:1},
+ {g:'ไต'},
+ {k:'scr',l:'SCr',u:'mg/dL',num:1},
+ {k:'crcl',l:'CrCl',u:'mL/min · อัตโนมัติ',calc:(p,d)=>crcl(p,d.scr),f:v=>v<30?'hi':v<60?'mid':''},
+ {k:'egfr',l:'eGFR',u:'mL/min/1.73m²',num:1,f:v=>v<30?'hi':v<60?'mid':''},
+ {g:'CBC'},
+ {k:'wbc',l:'WBC',u:'×10³/µL',num:1,f:v=>(v>200?v/1000:v)>12||(v>200?v/1000:v)<4?'hi':''},
+ {k:'pmn',l:'%Neutrophil',u:'%',num:1},
+ {k:'anc',l:'ANC',u:'cells/µL',num:1,f:v=>v<500?'hi2':v<1500?'hi':''},
+ {g:'ตรวจเพิ่มเติม'},
+ {k:'lac',l:'Lactate',u:'mmol/L · ปกติ < 2',num:1,f:v=>v>=4?'hi2':v>=2?'hi':''},
+ {k:'ua',l:'UA',tx:1,show:d=>[uaTxt(d),uaBad(d)?'hi':''],fo:'ua_wbc'},
+ {k:'gs',l:'Gram stain',tx:1,show:d=>[gsTxt(d),(d.gsL||[]).some(g=>g.res==='pos')?'hi':''],fo:'gsL'},
+ {k:'cxr',l:'CXR',tx:1},
+ {k:'lab',l:'Lab อื่นๆ',tx:1},
+ {g:'Physical exam'},
+ ...PE.map(([k,l])=>({k,l,tx:1})),
+ {g:'อื่นๆ'},
+ {k:'note',l:'Note / plan',tx:1}
+];
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return Date.UTC(y,m-1,d)};
+const iso=ms=>{const d=new Date(ms);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
+const today=()=>{const t=new Date();return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+const addD=(s,n)=>iso(pd(s)+n*864e5);
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const th=(s,o)=>new Date(pd(s)).toLocaleDateString('th-TH',Object.assign({timeZone:'UTC'},o));
+const dm=s=>th(s,{day:'numeric',month:'short'});
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const num=v=>{const x=parseFloat(String(v??'').replace(',',''));return isFinite(x)?x:null};
+
+/* ---------- calculations ---------- */
+function ibw(p){const h=num(p.ht);if(!h||!p.sex)return null;return Math.max(0,(p.sex==='F'?45.5:50)+0.91*(h-152.4))}
+function dosingWt(p){const w=num(p.wt);if(!w)return null;const i=ibw(p);if(p.crclWt==='abw'||!i)return{w,n:'น้ำหนักจริง'};if(w<i)return{w,n:'น้ำหนักจริง (< IBW)'};if(w>1.2*i){const a=i+0.4*(w-i);return{w:a,n:'AdjBW'}}return{w:i,n:'IBW'}}
+const bScr=p=>num(p.bg&&p.bg.bScr);
+const bGfr=p=>num(p.bg&&p.bg.bGfr);
+const akiCls=(p,x)=>{const b=bScr(p);if(!b||x==null)return '';return x>=3*b?'hi2':x>=1.5*b?'hi':x-b>=.3?'mid':''};
+function crcl(p,scr){const s=num(scr),a=num(p.age),dw=dosingWt(p);if(!s||!a||!dw||!p.sex)return null;let v=(140-a)*dw.w/(72*s);if(p.sex==='F')v*=.85;return Math.round(v)}
+function anc(d){const w=num(d.wbc),n=num(d.pmn);if(w==null||n==null)return null;return Math.round((w>200?w:w*1000)*n/100)}
+const bmi=p=>{const w=num(p.wt),h=num(p.ht);return w&&h?w/((h/100)**2):null};
+
+let imgCol=null,peOpen=false,pendingToday=null,pts=[],cur=null,col=null,mode='local',firstScroll=true;
+const writing={},dirty={};
+
+function demo(){const a=addD(today(),-6),D=i=>addD(a,i);return norm({id:'demo',demo:true,hn:'DEMO-001',name:'ผู้ป่วย ตัวอย่าง',bed:'12',admit:a,sex:'M',age:'68',wt:'72',ht:'168',crclWt:'auto',
+bg:{bScr:'1.0',bNote:'OPD ก.ย. 69',allergy:'Sulfa (ผื่น)',dxL:['DM','HT','CKD','BPH'],dx:'',infL:[{d:addD(a,-62),src:'U/C',org:'Escherichia coli',r:'ESBL'}],inf:'',adm:[{a:addD(a,-150),d:addD(a,-143),w:'Pneumonia'},{a:addD(a,-62),d:addD(a,-55),w:'CAUTI'}],atbL:[{s:addD(a,-62),drug:'Ceftriaxone',e:addD(a,-56)},{s:addD(a,-150),drug:'Amoxicillin/clavulanate',e:addD(a,-141)}],other:'Foley catheter ค้างตั้งแต่ 3 เดือนก่อน'},
+abx:[{id:'a1',drug:'Ceftriaxone',route:'IV',start:a,end:D(2),ind:'Empirical: sepsis, suspected UTI',regs:[{from:a,dose:'2 g',freq:'OD'}]},
+{id:'a2',drug:'Meropenem',route:'IV',start:D(3),end:'',ind:'ESBL K. pneumoniae bacteremia',regs:[{from:D(3),dose:'1 g',freq:'q8h'},{from:D(5),dose:'1 g',freq:'q12h'}]}],
+dev:[{id:'d1',t:'Foley',name:'',site:'16 Fr',start:addD(a,-90),end:D(1),pre:1,note:'ค้างมาจากบ้าน'},{id:'d2',t:'Foley',name:'',site:'14 Fr (เปลี่ยนใหม่)',start:D(1),end:D(4),note:''},{id:'d3',t:'CVC',name:'',site:'Rt IJ',start:a,end:'',note:''},{id:'d4',t:'NG',name:'',site:'',start:a,end:D(3),note:''}],
+sup:[{id:'s1',k:'o2',date:a,m:'ETT',note:'Septic shock, GCS ลดลง'},{id:'s2',k:'o2',date:D(2),m:'HFNC',note:''},{id:'s3',k:'o2',date:D(4),m:'NC',note:'3 LPM'},{id:'s4',k:'o2',date:D(5),m:'RA',note:''},{id:'s5',k:'rrt',date:a,m:'CRRT',note:'AKI + acidosis'},{id:'s6',k:'rrt',date:D(2),m:'off',note:''}],
+cul:[{id:'c1',date:a,src:'H/C',spec:'x2',res:'pos',org:'Klebsiella pneumoniae',flags:['ESBL'],sus:[['Ceftriaxone','R'],['Pip/tazo','I'],['Meropenem','S'],['Amikacin','S']],rep:D(3),note:'GNB ขึ้นใน 18 ชม.'},
+{id:'c2',date:a,src:'U/C',spec:'จาก Foley',res:'pos',org:'Klebsiella pneumoniae',flags:['ESBL'],sus:[],rep:D(2),note:'>10⁵ CFU/mL'},
+{id:'c3',date:D(4),src:'H/C',spec:'x2 (F/U)',res:'neg',org:'',flags:[],sus:[],rep:'',note:''}],
+days:{[a]:{t:'39.2',ev:['Shock','On vasopressor'],sx:'ไข้หนาวสั่น 2 วัน ปัสสาวะขุ่น ซึมลง',scr:'2.1',wbc:'18.6',pmn:'89',ua_wbc:'>100',ua_epi:'0-1',ua_le:'3+',ua_nit:'pos',ua_bact:'many',gsL:[{src:'Urine',res:'pos',m:['GNB']}],lac:'3.1',anc:'16554',cxr:'No infiltration',pe_gen:'Drowsy, BP 88/50, HR 118',pe_rs:'Clear',pe_abd:'Suprapubic tenderness',pe_ext:'No rash',note:'Septic shock — NE, H/C, U/C'},
+[D(1)]:{t:'38.6',ev:['On vasopressor'],sx:'ยังมีไข้ ตื่นดีขึ้น',scr:'1.8',note:'Off NE'},
+[D(3)]:{t:'38.0',scr:'1.4',wbc:'14.1',pmn:'82',anc:'11562',lac:'1.6',sx:'ไข้ต่ำๆ',note:'H/C: ESBL K. pneumoniae → switch to meropenem'},
+[D(4)]:{t:'37.4',sx:'ไข้ลง กินได้',scr:'1.2',pe_gen:'Alert, BP 120/70',pe_abd:'Soft, not tender'},
+[D(5)]:{t:'37.0',scr:'1.1',wbc:'9.8',pmn:'70',anc:'6860',note:'F/U H/C no growth 48 ชม.'}}})}
+
+function norm(p){
+  p.abx=p.abx||[];p.cul=p.cul||[];p.sup=p.sup||[];p.dev=p.dev||[];p.img=p.img||[];p.home=p.home||[];p.days=p.days||{};p.bg=p.bg||{};if(typeof p.bg.adm==='string'){p.bg.admTx=p.bg.adm;p.bg.adm=[]}p.bg.adm=p.bg.adm||[];p.bg.atbL=p.bg.atbL||[];p.bg.dxL=p.bg.dxL||[];p.bg.infL=p.bg.infL||[];p.ward=p.ward||'';p.admit=okDate(p.admit)?p.admit:today();
+  ['sex','age','wt','ht'].forEach(k=>p[k]=p[k]??'');p.crclWt=p.crclWt||'auto';
+  const day=d=>p.days[d]=p.days[d]||{};
+  const add=(o,k,v)=>{if(v)o[k]=o[k]?o[k]+'\n'+v:v};
+  if(p.cli){for(const c of p.cli){const o=day(c.date);if(c.t)o.t=c.t;const vs=[c.bp&&'BP '+c.bp,c.hr&&'HR '+c.hr,c.rr&&'RR '+c.rr,c.o2&&'SpO₂ '+c.o2].filter(Boolean).join(', ');add(o,'sx',[vs,c.note].filter(Boolean).join(' · '))}delete p.cli}
+  if(p.lab){for(const l of p.lab){const o=day(l.date);if(l.wbc)o.wbc=l.wbc;if(l.pmn)o.pmn=l.pmn;if(l.cr)o.scr=l.cr;add(o,'lab',[['hb','Hb'],['plt','Plt'],['bun','BUN'],['crp','CRP'],['pct','PCT'],['lac','Lactate'],['alb','Alb']].filter(x=>l[x[0]]).map(x=>x[1]+' '+l[x[0]]).concat(l.other?[l.other]:[]).join(', '))}delete p.lab}
+  return p}
+function lsLoad(){try{return JSON.parse(localStorage.getItem(LK)||'[]').map(norm)}catch(e){return[]}}
+function lsSave(){try{localStorage.setItem(LK,JSON.stringify(pts.filter(p=>!p.demo)))}catch(e){}}
+function setSync(t){$('#sync').textContent=t}
+async function put(p){
+  if(p.demo){p.demo=false;p.sample=true}
+  lsSave();pq('put',p.id,1);pq('del',p.id,0);
+  if(mode!=='db')return;
+  if(writing[p.id]){dirty[p.id]=1;return}
+  writing[p.id]=1;
+  try{await tmo(col.doc(p.id).set(JSON.parse(JSON.stringify(p))));pq('put',p.id,0);setKnown(known().concat(p.id));setSync(pqLeft()?'กำลังซิงก์…':'บันทึกแล้ว · เห็นได้เฉพาะคุณ')}
+  catch(e){setSync('ออฟไลน์ · บันทึกไว้ในเครื่องแล้ว จะซิงก์เมื่อมีเน็ต')}
+  writing[p.id]=0;
+  if(dirty[p.id]){dirty[p.id]=0;put(p)}
+}
+async function drop(p){pts=pts.filter(x=>x!==p);(p.img||[]).forEach(x=>IMG.del(x.id));if(p.demo)return;lsSave();pq('put',p.id,0);pq('del',p.id,1);if(mode==='db'){try{await tmo(col.doc(p.id).delete());pq('del',p.id,0)}catch(e){setSync('ออฟไลน์ · จะลบออกจากบัญชีเมื่อมีเน็ต')}}}
+const pqLeft=()=>{const o=pqGet();return o.put.length+o.del.length+o.img.length};
+let flushing=false;
+async function flush(){if(mode!=='db'||flushing)return;flushing=true;const o=pqGet();
+  try{for(const id of o.put){const p=pts.find(x=>x.id===id);if(!p){pq('put',id,0);continue}await tmo(col.doc(id).set(JSON.parse(JSON.stringify(p))));pq('put',id,0);setKnown(known().concat(id))}
+    for(const id of o.del){await tmo(col.doc(id).delete());pq('del',id,0)}
+    for(const id of o.img){let v=null;try{v=await idbDo('readonly',st=>st.get(id))}catch(e){}if(v)await tmo(imgCol.doc(id).set(v));pq('img',id,0)}
+    setSync('ซิงก์แล้ว · เห็นได้เฉพาะคุณ')}
+  catch(e){setSync('ออฟไลน์ · บันทึกไว้ในเครื่องแล้ว จะซิงก์เมื่อมีเน็ต')}
+  flushing=false}
+addEventListener('online',()=>{if(mode==='db')flush();else initDb()});
+addEventListener('offline',()=>setSync('ออฟไลน์ · ใช้ต่อได้ บันทึกไว้ในเครื่อง'));
+const save=()=>{if(cur)put(cur);render()};
+
+let initGen=0;
+async function initDb(){
+  const gen=++initGen,fallback=()=>{if(mode!=='db')setSync(known().length?'ออฟไลน์ · ใช้ต่อได้ จะซิงก์เมื่อมีเน็ต':'เก็บข้อมูลไว้ในเครื่องนี้เท่านั้น')};
+  const tm=setTimeout(fallback,10000);
+  try{
+    if(!window.claude||!window.claude.use){clearTimeout(tm);fallback();return}
+    const db=await window.claude.use('db'),u=await window.claude.use('user');
+    if(!db||!u){clearTimeout(tm);fallback();return}
+    const id=await u.id();
+    const c=db.collection('data/users/'+id);
+    const snap=await c.get();clearTimeout(tm);if(gen!==initGen||mode==='db')return;
+    const q=pqGet();
+    const remote=snap.docs.map(d=>norm(JSON.parse(JSON.stringify(d.data())))).filter(r=>!q.del.includes(r.id)&&!q.put.includes(r.id));
+    const kn=known(),local=pts.filter(p=>!p.demo&&!remote.some(r=>r.id===p.id)&&(q.put.includes(p.id)||!kn.includes(p.id)));
+    local.forEach(p=>pq('put',p.id,1));setKnown(snap.docs.map(d=>d.id));
+    col=c;mode='db';imgCol=db.collection('data/users/'+id+'/lists/img');
+    pts=remote.concat(local);lsSave();
+    setSync('ซิงก์แล้ว · เห็นได้เฉพาะคุณ');
+    if(!(snap.metadata&&snap.metadata.fromCache))flush();
+    if(!pts.length)pts=[demo()];
+    const keep=cur&&cur.id;cur=null;route(keep);
+  }catch(e){clearTimeout(tm);fallback()}
+}
+
+/* ---------- organism search ---------- */
+const ORG=[['Escherichia coli','E. coli'],['Klebsiella pneumoniae','K. pneumoniae, Kleb'],['Klebsiella oxytoca',''],['Klebsiella aerogenes','Enterobacter aerogenes'],['Enterobacter cloacae complex','E. cloacae'],['Citrobacter freundii','Citro'],['Citrobacter koseri',''],['Serratia marcescens',''],['Proteus mirabilis',''],['Proteus vulgaris',''],['Morganella morganii',''],['Providencia spp.',''],
+['Pseudomonas aeruginosa','PA, Pseudo'],['Acinetobacter baumannii','AB, Acineto'],['Stenotrophomonas maltophilia','Steno'],['Burkholderia pseudomallei','BP, melioidosis'],['Burkholderia cepacia complex','B. cepacia'],['Aeromonas spp.',''],['Salmonella spp. (non-typhoidal)','NTS'],['Salmonella Typhi','S. Typhi'],['Haemophilus influenzae','HI'],['Moraxella catarrhalis',''],['Vibrio vulnificus',''],
+['Staphylococcus aureus (MSSA)','SA, MSSA'],['Staphylococcus aureus (MRSA)','MRSA'],['Coagulase-negative staphylococci','CoNS, CNS'],['Staphylococcus epidermidis',''],['Staphylococcus haemolyticus',''],['Enterococcus faecalis',''],['Enterococcus faecium','VRE'],['Streptococcus pneumoniae','pneumococcus, Strep pneumo'],['Streptococcus pyogenes','GAS, group A strep'],['Streptococcus agalactiae','GBS, group B strep'],['Streptococcus dysgalactiae','GCS, GGS'],['Streptococcus suis',''],['Viridans group streptococci','VGS, viridans'],['Listeria monocytogenes',''],['Corynebacterium spp.','diphtheroids'],['Bacillus spp.',''],
+['Clostridioides difficile','C. diff, CDI'],['Bacteroides fragilis',''],['Mycobacterium tuberculosis','MTB, TB'],['Nontuberculous mycobacteria','NTM, M. abscessus, MAC'],['Nocardia spp.',''],
+['Candida albicans',''],['Candida tropicalis',''],['Candida glabrata','Nakaseomyces glabratus'],['Candida parapsilosis',''],['Candida krusei',''],['Candida auris',''],['Cryptococcus neoformans','Crypto'],['Aspergillus spp.','Asp'],['Talaromyces marneffei','Penicillium marneffei, TM'],['Histoplasma capsulatum','Histo'],['Pneumocystis jirovecii','PCP, PJP'],
+['Gram-negative bacilli (ยังไม่แยกชนิด)','GNB'],['Gram-positive cocci (ยังไม่แยกชนิด)','GPC'],['Yeast (ยังไม่แยกชนิด)',''],['Mixed flora','mixed growth']];
+/* hospital formulary anti-infectives, IV and PO only: [name, route, strength, aliases] */
+const ATB=[['Ampicillin','IV','500 mg/vial','amp'],['Cloxacillin','IV','1 g/vial','clox'],['Penicillin G sodium','IV','5 MU/vial','PGS, pen G, benzylpenicillin'],['Amoxicillin/clavulanate','IV','1.2 g/vial','augmentin, amox-clav, co-amoxiclav'],['Ampicillin/sulbactam','IV','3 g/vial','unasyn, amp-sul'],['Piperacillin/tazobactam','IV','4.5 g/vial','tazocin, pip-tazo, PTZ, TZP'],['Cefazolin','IV','1 g/vial','cefa'],['Ceftriaxone','IV','1 g/vial','CTX, rocephin'],['Cefotaxime','IV','1 g/vial','claforan'],['Ceftazidime','IV','1 g/vial','CAZ, fortum, ceftaz'],['Cefoperazone/sulbactam','IV','1.5 g/vial','sulperazon'],['Ertapenem','IV','1 g/vial','invanz'],['Meropenem','IV','1 g/vial','mero, MEM'],['Ceftazidime/avibactam','IV','2.5 g/vial','CAZ-AVI, zavicefta'],['Tigecycline','IV','50 mg/vial','tygacil'],['Gentamicin','IV','80 mg/2 mL','genta'],['Amikacin','IV','500 mg/2 mL','amika'],['Ciprofloxacin','IV','200 mg/100 mL','cipro'],['Levofloxacin','IV','750 mg/150 mL','levo'],['Metronidazole','IV','500 mg/100 mL','flagyl, MNZ'],['Clindamycin','IV','600 mg/4 mL','dalacin, clinda'],['Colistin (colistimethate)','IV','150 mg CBA/vial','colistimethate, polymyxin E'],['Fosfomycin','IV','2 g/vial','fosfo'],['Vancomycin','IV','500 mg/vial','vanco'],['Sulbactam','IV','2 g/vial',''],['Lincomycin','IV','600 mg/2 mL',''],['Amphotericin B','IV','50 mg/vial','ampho B, AmB'],['Acyclovir','IV','250 mg/vial','aciclovir, zovirax'],
+['Amoxicillin','PO','250, 500 mg cap','amox'],['Dicloxacillin','PO','250, 500 mg cap','diclox'],['Penicillin V','PO','250 mg tab','phenoxymethylpenicillin, pen V'],['Amoxicillin/clavulanate','PO','1 g tab (875/125)','augmentin, amox-clav'],['Sultamicillin','PO','750 mg tab',''],['Cephalexin','PO','250 mg cap','keflex'],['Cefuroxime axetil','PO','250 mg tab','zinnat'],['Cefixime','PO','100 mg cap',''],['Cefditoren pivoxil','PO','100 mg tab','meiact'],['Doxycycline','PO','100 mg cap','doxy'],['Tetracycline','PO','250 mg cap',''],['Erythromycin','PO','125 mg/5 mL syr',''],['Roxithromycin','PO','150 mg tab','roxi'],['Azithromycin','PO','250 mg cap','azithro, zithromax'],['Clarithromycin','PO','500 mg tab','clari, klacid'],['Norfloxacin','PO','200 mg tab','norflox'],['Ofloxacin','PO','100, 200 mg tab','oflox'],['Ciprofloxacin','PO','250 mg tab','cipro'],['Levofloxacin','PO','500 mg tab','levo'],['Moxifloxacin','PO','400 mg tab','moxi'],['Metronidazole','PO','200 mg tab','flagyl, MNZ'],['Clindamycin','PO','300 mg cap','dalacin, clinda'],['Fusidic acid','PO','250 mg tab','sodium fusidate, fucidin'],['Co-trimoxazole','PO','400/80 mg tab','bactrim, TMP-SMX, SMX-TMP, cotrimoxazole'],
+['Isoniazid','PO','100 mg tab','INH'],['Rifampicin','PO','300, 450 mg cap','RIF, rifampin'],['Pyrazinamide','PO','500 mg tab','PZA'],['Ethambutol','PO','400 mg tab','EMB'],['Dapsone','PO','100 mg tab',''],
+['Fluconazole','PO','200 mg cap','diflucan'],['Itraconazole','PO','100 mg cap','sporal'],['Griseofulvin','PO','500 mg tab',''],['Flucytosine','PO','oral','5-FC'],['Nystatin','PO','100,000 U/mL susp',''],
+['Acyclovir','PO','200 mg tab','aciclovir'],['Valacyclovir','PO','500 mg tab','valtrex'],['Oseltamivir','PO','30, 45, 75 mg cap','tamiflu'],
+['Efavirenz','PO','200, 600 mg','EFV'],['Lamivudine','PO','150, 300 mg','3TC'],['Nevirapine','PO','10 mg/mL syr','NVP'],['Tenofovir disoproxil (TDF)','PO','300 mg','TDF'],['Tenofovir alafenamide (TAF)','PO','25 mg','TAF'],['TDF/FTC','PO','300/200 mg','teno-em, emtricitabine'],['TDF/FTC/EFV','PO','300/200/600 mg','teevir'],['TDF/3TC/DTG (TLD)','PO','300/300/50 mg','TLD, acriptega'],['Zidovudine','PO','100, 300 mg','AZT'],['Zidovudine/lamivudine','PO','300/150 mg','zilavir, AZT/3TC'],['Rilpivirine','PO','25 mg','RPV'],['Dolutegravir','PO','50 mg','DTG'],['Lopinavir/ritonavir','PO','200/50 mg','LPV/r, kaletra'],['Ritonavir','PO','100 mg','RTV'],['Abacavir','PO','300 mg','ABC'],['Abacavir/lamivudine','PO','600/300 mg','ABC/3TC'],['Darunavir','PO','600 mg','DRV'],['Sofosbuvir/velpatasvir','PO','400/100 mg','SOF/VEL, epclusa']];
+const nz=t=>String(t).toLowerCase().replace(/[^a-z0-9ก-๙]/g,'');
+const PICK={
+ org:ORG.map(([n,a])=>{const w=n.replace(/\(.*?\)/g,'').trim().split(/\s+/);const keys=[n,...a.split(',').filter(Boolean)];if(w.length>1&&/^[A-Z]/.test(w[0])){keys.push(w[0][0]+'. '+w[1]);keys.push(w[0][0]+w[1][0])}return{v:n,s:a,k:keys.map(nz)}}),
+sus:[],
+ drug:ATB.map(([n,r,st,a])=>({v:n,r,b:r,s:[st,a].filter(Boolean).join(' · '),st,k:[n,...n.split(/[\/()]/),...a.split(',')].map(nz).filter(Boolean)}))};
+function pickFind(list,q){q=nz(q);if(!q)return[];const sc=o=>{let b=9;o.k.forEach((k,i)=>{if(k===q)b=Math.min(b,0);else if(k.startsWith(q))b=Math.min(b,i?2:1);else if(k.includes(q))b=Math.min(b,4)});return b};return list.map(o=>[sc(o),o]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||(a[1].r||'').localeCompare(b[1].r||'')).slice(0,10).map(x=>x[1])}
+let odd=null,oin=null,oact=0,ores=[];
+const pkType=el=>el&&el.classList?(el.classList.contains('org')?'org':el.classList.contains('drugp')?'drug':el.classList.contains('susp')?'sus':''):'';
+function orgClose(){if(odd){odd.remove();odd=null;oin=null}}
+function orgShow(inp){const t=pkType(inp),q=inp.value.trim();ores=pickFind(PICK[t],q);
+  if(q&&!ores.some(o=>nz(o.v)===nz(q)))ores.push({v:q,own:1});
+  if(!q||!ores.length){orgClose();return}
+  if(oin!==inp){orgClose();oin=inp;odd=document.createElement('div');odd.className='odd';odd.setAttribute('role','listbox');inp.parentElement.style.position='relative';inp.after(odd)}
+  oact=Math.min(oact,ores.length-1);
+  odd.innerHTML=ores.map((o,i)=>`<button type="button" tabindex="-1" role="option" class="${i===oact?'on':''}${o.own?' own':''}" data-i="${i}">${o.own?`ใช้ “${esc(o.v)}” <small>${t==='drug'?'ไม่มีในบัญชียา พิมพ์เอง':'พิมพ์เอง'}</small>`:`<b>${esc(o.v)}</b>${o.b?` <span class="rt">${esc(o.b)}</span>`:''}${o.s?`<small>${esc(o.s)}</small>`:''}`}</button>`).join('')}
+function orgPick(i){const o=ores[i];if(!oin||!o)return;oin.value=o.v;
+  if(o.r){const fm=oin.closest('form');const rb=fm&&fm.querySelector(`input[name=route][value="${o.r}"]`);if(rb)rb.checked=true;const ds=fm&&fm.querySelector('#dose');if(ds)ds.placeholder=o.st;const hs=fm&&fm.querySelector('#hstr');if(hs&&!hs.value)hs.value=o.st.replace(/\s*\(.*\)/,'')}
+  oin.dispatchEvent(new Event('input',{bubbles:true}));orgClose()}
+document.addEventListener('input',e=>{if(pkType(e.target)&&(e.isTrusted||e.inputType)){oact=0;orgShow(e.target)}});
+document.addEventListener('focusout',e=>{if(e.target===oin)setTimeout(()=>{if(document.activeElement!==oin)orgClose()},150)});
+document.addEventListener('mousedown',e=>{const b=e.target.closest('.odd [data-i]');if(b){e.preventDefault();const inp=oin;orgPick(+b.dataset.i);inp&&inp.focus()}});
+document.addEventListener('keydown',e=>{if(!odd||e.target!==oin)return;const n=ores.length;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();oact=(oact+(e.key==='ArrowDown'?1:-1)+n)%n;orgShow(oin)}
+  else if(e.key==='Enter'&&!e.isComposing)orgPick(oact)
+  else if(e.key==='Escape'){e.stopPropagation();orgClose()}},true);
+
+/* susceptibility panels: CLSI M100 Tier 1-2 style groupings (M45 for B. pseudomallei, M27/M44 for Candida) */
+const PANELS=[[/burkholderia pseudo/i,'B. pseudomallei (CLSI M45)',['Amox/clav','Ceftazidime','Imipenem','Meropenem','Doxycycline','Tetracycline','Co-trimoxazole']],
+[/burkholderia cepacia/i,'B. cepacia complex',['Ceftazidime','Meropenem','Co-trimoxazole']],
+[/pseudomonas/i,'P. aeruginosa',['Ceftazidime','Cefepime','Pip/tazo','Tobramycin','Ciprofloxacin','Levofloxacin','Aztreonam','Imipenem','Meropenem','Amikacin','Ceftazidime/avibactam','Ceftolozane/tazobactam','Colistin']],
+[/acinetobacter/i,'Acinetobacter',['Ampicillin/sulbactam','Ceftazidime','Cefepime','Ciprofloxacin','Levofloxacin','Imipenem','Meropenem','Gentamicin','Tobramycin','Amikacin','Pip/tazo','Co-trimoxazole','Minocycline','Ceftriaxone','Colistin']],
+[/stenotrophomonas/i,'S. maltophilia',['Co-trimoxazole','Levofloxacin','Minocycline']],
+[/escherichia|klebsiella|enterobacter|citrobacter|serratia|proteus|morganella|providencia|salmonella|aeromonas|gram-negative/i,'Enterobacterales',['Ampicillin','Cefazolin','Ceftriaxone','Amox/clav','Ampicillin/sulbactam','Pip/tazo','Gentamicin','Tobramycin','Ciprofloxacin','Levofloxacin','Co-trimoxazole','Cefuroxime','Cefepime','Ceftazidime','Cefoxitin','Ertapenem','Imipenem','Meropenem','Amikacin','Fosfomycin','Nitrofurantoin']],
+[/staphylococ|coagulase/i,'Staphylococcus',['Erythromycin','Clindamycin','Oxacillin','Cefoxitin (screen)','Penicillin','Co-trimoxazole','Gentamicin','Doxycycline','Tetracycline','Linezolid','Rifampicin','Vancomycin','Fusidic acid','Nitrofurantoin']],
+[/enterococcus/i,'Enterococcus',['Ampicillin','Penicillin','Vancomycin','Linezolid','Daptomycin','Gentamicin HL','Streptomycin HL','Nitrofurantoin','Fosfomycin','Ciprofloxacin','Levofloxacin']],
+[/streptococcus pneumoniae/i,'S. pneumoniae',['Penicillin (meningitis)','Penicillin (non-meningitis)','Erythromycin','Co-trimoxazole','Ceftriaxone (meningitis)','Ceftriaxone (non-meningitis)','Clindamycin','Doxycycline','Levofloxacin','Moxifloxacin','Meropenem','Vancomycin']],
+[/streptococ|pneumococ/i,'Streptococcus',['Penicillin','Ampicillin','Erythromycin','Clindamycin','Ceftriaxone','Levofloxacin','Vancomycin']],
+[/haemophilus|moraxella/i,'H. influenzae',['Ampicillin','Amox/clav','Ceftriaxone','Cefuroxime','Azithromycin','Levofloxacin','Co-trimoxazole','Meropenem']],
+[/candida|yeast/i,'Candida',['Fluconazole','Voriconazole','Anidulafungin','Caspofungin','Micafungin','Amphotericin B']]];
+/* resistance interpretation */
+const SAL={piperacillintazobactam:'piptazo',amoxicillinclavulanate:'amoxclav',coamoxiclav:'amoxclav',trimethoprimsulfamethoxazole:'cotrimoxazole',tmpsmx:'cotrimoxazole',smxtmp:'cotrimoxazole',bactrim:'cotrimoxazole',unasyn:'ampicillinsulbactam',ampsul:'ampicillinsulbactam',cefoxitinscreen:'cefoxitin',rifampin:'rifampicin',colistimethate:'colistin',colistincolistimethate:'colistin',cazavi:'ceftazidimeavibactam'};
+const snz=n=>{const k=nz(n).replace(/(meningitis|nonmeningitis)$/,'');return SAL[k]||k};
+const CATS={
+ ent:{ami:['Gentamicin','Tobramycin','Amikacin'],ppbl:['Pip/tazo'],carb:['Ertapenem','Imipenem','Meropenem'],c12:['Cefazolin','Cefuroxime'],c34:['Ceftriaxone','Cefotaxime','Ceftazidime','Cefepime'],cmy:['Cefoxitin'],fq:['Ciprofloxacin','Levofloxacin'],fol:['Co-trimoxazole'],mono:['Aztreonam'],pen:['Ampicillin'],pbl:['Amox/clav','Ampicillin/sulbactam'],fos:['Fosfomycin'],pol:['Colistin'],tet:['Tigecycline','Tetracycline','Doxycycline','Minocycline']},
+ pa:{ami:['Gentamicin','Tobramycin','Amikacin'],carb:['Imipenem','Meropenem'],ceph:['Ceftazidime','Cefepime'],fq:['Ciprofloxacin','Levofloxacin'],ppbl:['Pip/tazo'],mono:['Aztreonam'],fos:['Fosfomycin'],pol:['Colistin']},
+ ab:{ami:['Gentamicin','Tobramycin','Amikacin'],carb:['Imipenem','Meropenem'],fq:['Ciprofloxacin','Levofloxacin'],ppbl:['Pip/tazo'],ceph:['Ceftriaxone','Cefotaxime','Ceftazidime','Cefepime'],fol:['Co-trimoxazole'],pbl:['Ampicillin/sulbactam'],pol:['Colistin'],tet:['Minocycline','Doxycycline','Tetracycline','Tigecycline']},
+ sa:{ami:['Gentamicin'],bl:['Oxacillin','Cefoxitin'],fq:['Ciprofloxacin','Levofloxacin','Moxifloxacin'],fol:['Co-trimoxazole'],fus:['Fusidic acid'],gly:['Vancomycin','Teicoplanin'],lin:['Clindamycin'],lip:['Daptomycin'],mac:['Erythromycin','Azithromycin','Clarithromycin'],oxa:['Linezolid'],rif:['Rifampicin'],tet:['Tetracycline','Doxycycline','Minocycline','Tigecycline']},
+ ec:{ami:['Gentamicin HL','Streptomycin HL'],fq:['Ciprofloxacin','Levofloxacin'],gly:['Vancomycin','Teicoplanin'],lip:['Daptomycin'],oxa:['Linezolid'],pen:['Ampicillin','Penicillin'],tet:['Tetracycline','Doxycycline','Tigecycline']}};
+function interp(org,sus){const o=org||'',out=[];if(!sus||!sus.length)return out;
+  const ns=new Set(),tested=new Set(),R=new Set();sus.forEach(([d,r])=>{if(!d||!r)return;const k=snz(d);tested.add(k);if(r!=='S')ns.add(k);if(r==='R')R.add(k)});
+  const any=(L,set=ns)=>L.some(d=>set.has(snz(d))),tst=L=>L.some(d=>tested.has(snz(d)));
+  const grp=/pseudomonas aeruginosa/i.test(o)?'pa':/acinetobacter/i.test(o)?'ab':/staphylococcus aureus/i.test(o)?'sa':/staphylococ|coagulase/i.test(o)?'cons':/enterococcus/i.test(o)?'ec':/escherichia|klebsiella|enterobacter|citrobacter|serratia|proteus|morganella|providencia|salmonella/i.test(o)?'ent':/streptococcus pneumoniae/i.test(o)?'spn':/candida/i.test(o)?'cand':'';
+  const add=(l,t,fl)=>out.push({l,t,fl});
+  if(grp==='ent'){const carb=any(CATS.ent.carb),g3=any(['Ceftriaxone','Cefotaxime','Ceftazidime']);
+    if(carb)add('r','CRE — ดื้อ carbapenem','CRE');
+    else if(g3){const esbl=/escherichia coli|klebsiella pneumoniae|klebsiella oxytoca|proteus mirabilis|salmonella/i.test(o);add('r',esbl?'ดื้อ 3rd-gen cephalosporin → เข้าได้กับ ESBL':'ดื้อ 3rd-gen cephalosporin → สงสัย AmpC (หรือ ESBL)',esbl?'ESBL':'')}
+    else if(/enterobacter|citrobacter freundii|serratia|morganella|aerogenes/i.test(o))add('a','เชื้อกลุ่ม AmpC: ระวัง ceftriaxone ดื้อระหว่างรักษาในการติดเชื้อรุนแรง','');
+    if(any(CATS.ent.fq))add('a','ดื้อ fluoroquinolone','')}
+  if(grp==='pa'){if(any(CATS.pa.carb))add('r','CRPA — ดื้อ carbapenem','CRPA');
+    const dtr=['Pip/tazo','Ceftazidime','Cefepime','Aztreonam','Meropenem','Imipenem','Ciprofloxacin','Levofloxacin'].filter(d=>tested.has(snz(d)));if(dtr.length>=5&&dtr.every(d=>ns.has(snz(d))))add('r','DTR-PA — ไม่ไวต่อ β-lactam ทุกตัวที่ทดสอบ และ fluoroquinolone','')}
+  if(grp==='ab'&&any(CATS.ab.carb))add('r','CRAB — ดื้อ carbapenem','CRAB');
+  if(grp==='sa'||grp==='cons'){if(any(['Oxacillin','Cefoxitin']))add('r',grp==='sa'?'MRSA — ดื้อ oxacillin / cefoxitin':'Methicillin-resistant CoNS',grp==='sa'?'MRSA':'');
+    if(R.has('vancomycin'))add('r',grp==='sa'?'VRSA — ดื้อ vancomycin':'ดื้อ vancomycin','');else if(ns.has('vancomycin'))add('r','VISA — vancomycin intermediate','');
+    if(any(['Erythromycin'],R)&&tested.has('clindamycin')&&!ns.has('clindamycin'))add('a','Erythromycin R + clindamycin S → ควรทำ D-test (inducible clindamycin resistance)','')}
+  if(grp==='ec'){if(ns.has('vancomycin'))add('r','VRE — ดื้อ vancomycin','VRE');if(ns.has('ampicillin'))add('a','ดื้อ ampicillin','');if(any(['Gentamicin HL']))add('a','High-level gentamicin resistance: ไม่มี synergy กับ gentamicin','')}
+  if(grp==='spn'){if(R.has(snz('Penicillin (meningitis)'))||R.has('penicillin'))add('r','Penicillin-resistant S. pneumoniae','');if(ns.has('ceftriaxone'))add('r','ไม่ไวต่อ ceftriaxone','')}
+  if(grp==='cand'){if(ns.has('fluconazole'))add('r','ดื้อ fluconazole','');if(/auris/i.test(o))add('r','C. auris — เชื้อดื้อยาหลายขนาน แจ้ง IC','')}
+  const C=CATS[grp==='cons'?'sa':grp];
+  if(C){let cats=Object.entries(C);
+    if(grp==='ent'){const ex=/klebsiella|citrobacter koseri/i.test(o)?['pen']:/enterobacter|citrobacter freundii|serratia|morganella|providencia|aerogenes|hafnia/i.test(o)?['pen','pbl','c12','cmy']:[];if(/serratia|proteus|morganella|providencia/i.test(o))ex.push('pol');if(/proteus|morganella|providencia/i.test(o))ex.push('tet');cats=cats.filter(([k])=>!ex.includes(k))}
+    const t=cats.filter(([,L])=>tst(L)),n=t.filter(([,L])=>any(L));
+    const mrsa=grp==='sa'&&any(['Oxacillin','Cefoxitin']);
+    if(t.length>=6&&n.length===t.length)add('r',`PDR — ไม่ไวต่อยาทุกกลุ่มที่ทดสอบ (${n.length}/${t.length} กลุ่ม)`,'XDR');
+    else if(t.length>=6&&t.length-n.length<=2)add('r',`XDR — ไวเหลือแค่ ${t.length-n.length} กลุ่มยา จาก ${t.length} กลุ่มที่ทดสอบ`,'XDR');
+    else if(n.length>=3||mrsa)add('a',`MDR — ไม่ไวต่อยา ${n.length} กลุ่ม${mrsa&&n.length<3?' (MRSA นับเป็น MDR)':''}`,'MDR');
+    else if(t.length)add('g',`ไม่เข้าเกณฑ์ MDR (ไม่ไว ${n.length} จาก ${t.length} กลุ่มยา)`,'')}
+  return out}
+const interpTxt=c=>interp(c.org,c.sus).map(x=>x.t).join(' · ');
+const SUSD=[...new Set(PANELS.flatMap(p=>p[2]).concat(['Cefotaxime','Teicoplanin','Tigecycline','Azithromycin','Clarithromycin','Cephalexin','Cefixime']))].sort();
+PICK.sus=SUSD.map(n=>({v:n,s:'',k:[n,...n.split(/[\/()\s]/),snz(n)].map(nz).filter(Boolean)}));
+const panelFor=o=>PANELS.find(p=>p[0].test(o||''));
+
+/* common adult doses, normal renal function: name|route -> [dose,freq] */
+const DOSE={'Ceftriaxone|IV':[['1 g','q24h'],['2 g','q24h'],['2 g','q12h']],'Cefotaxime|IV':[['1 g','q8h'],['2 g','q6h']],'Ceftazidime|IV':[['1 g','q8h'],['2 g','q8h']],'Cefazolin|IV':[['1 g','q8h'],['2 g','q8h']],
+'Cloxacillin|IV':[['1 g','q6h'],['2 g','q4h']],'Ampicillin|IV':[['1 g','q6h'],['2 g','q4h']],'Penicillin G sodium|IV':[['2 MU','q4h'],['4 MU','q4h']],'Amoxicillin/clavulanate|IV':[['1.2 g','q8h']],'Ampicillin/sulbactam|IV':[['3 g','q6h']],
+'Piperacillin/tazobactam|IV':[['4.5 g','q6h'],['4.5 g','extended infusion q8h']],'Cefoperazone/sulbactam|IV':[['1.5 g','q12h'],['3 g','q12h']],'Ertapenem|IV':[['1 g','q24h']],'Meropenem|IV':[['1 g','q8h'],['2 g','q8h'],['2 g','extended infusion q8h']],
+'Ceftazidime/avibactam|IV':[['2.5 g','q8h']],'Tigecycline|IV':[['100 mg','loading'],['50 mg','q12h']],'Vancomycin|IV':[['25 mg/kg','loading'],['15 mg/kg','q12h'],['15 mg/kg','q8h']],'Gentamicin|IV':[['5 mg/kg','q24h']],'Amikacin|IV':[['15 mg/kg','q24h']],
+'Colistin (colistimethate)|IV':[['300 mg CBA','loading'],['150 mg CBA','q12h']],'Fosfomycin|IV':[['4 g','q8h']],'Ciprofloxacin|IV':[['400 mg','q12h'],['400 mg','q8h']],'Levofloxacin|IV':[['750 mg','q24h']],'Metronidazole|IV':[['500 mg','q8h']],
+'Clindamycin|IV':[['600 mg','q8h'],['900 mg','q8h']],'Amphotericin B|IV':[['0.7 mg/kg','q24h'],['1 mg/kg','q24h']],'Acyclovir|IV':[['5 mg/kg','q8h'],['10 mg/kg','q8h']],
+'Amoxicillin|PO':[['500 mg','TID'],['1 g','TID']],'Amoxicillin/clavulanate|PO':[['1 g','BID']],'Dicloxacillin|PO':[['500 mg','QID']],'Cephalexin|PO':[['500 mg','QID']],'Cefuroxime axetil|PO':[['500 mg','BID']],'Cefixime|PO':[['200 mg','BID'],['400 mg','OD']],
+'Doxycycline|PO':[['100 mg','BID']],'Azithromycin|PO':[['500 mg','OD']],'Clarithromycin|PO':[['500 mg','BID']],'Ciprofloxacin|PO':[['500 mg','BID'],['750 mg','BID']],'Levofloxacin|PO':[['500 mg','OD'],['750 mg','OD']],
+'Metronidazole|PO':[['400 mg','TID']],'Clindamycin|PO':[['300 mg','QID']],'Co-trimoxazole|PO':[['2 tab (800/160 mg)','BID']],'Fluconazole|PO':[['800 mg','loading'],['400 mg','OD']],'Itraconazole|PO':[['200 mg','BID']],
+'Acyclovir|PO':[['400 mg','TID'],['800 mg','5 ครั้ง/วัน']],'Valacyclovir|PO':[['1 g','TID']],'Oseltamivir|PO':[['75 mg','BID']]};
+
+/* alerts for rounds */
+const drugKey=n=>{const q=nz(n);const h=PICK.drug.find(o=>nz(o.v)===q)||PICK.drug.find(o=>o.k.includes(q));return h?nz(h.v):q};
+const FLAGR={ESBL:['Ampicillin','Amoxicillin','Amoxicillin/clavulanate','Cefazolin','Ceftriaxone','Cefotaxime','Ceftazidime','Cefuroxime axetil','Cephalexin','Cefixime'],MRSA:['Cloxacillin','Dicloxacillin','Cefazolin','Cephalexin','Amoxicillin/clavulanate','Ampicillin/sulbactam','Ceftriaxone','Piperacillin/tazobactam','Meropenem','Ertapenem'],CRE:['Ertapenem','Meropenem','Ceftriaxone','Ceftazidime','Piperacillin/tazobactam'],CRAB:['Meropenem','Ertapenem'],CRPA:['Meropenem'],VRE:['Vancomycin']};
+function alerts(p){if(p.closed)return[];const A=[],T=today();
+  p.cul.filter(c=>c.res==='pend'&&diff(c.date,T)>=3).forEach(c=>A.push(['a',`${c.src} รอผล ${diff(c.date,T)} วัน (ส่ง ${dm(c.date)})`]));
+  const act=p.abx.filter(a=>pd(a.start)<=pd(T)&&(!a.end||pd(a.end)>=pd(T)));
+  for(const a of act){const k=drugKey(a.drug);
+    for(const c of p.cul.filter(c=>c.res==='pos')){const why=[];(c.sus||[]).forEach(s=>{if(s[1]==='R'&&drugKey(s[0])===k)why.push(s[0]+' R')});(c.flags||[]).forEach(fl=>{if((FLAGR[fl]||[]).some(d=>nz(d)===k))why.push(fl)});
+      if(why.length){A.push(['r',`เชื้อดื้อต่อยาที่ให้อยู่: ${a.drug} — ${c.src} ${c.org?shortOrg(c.org):''} (${[...new Set(why)].join(', ')})`]);break}}}
+  for(const a of act){const dn=diff(a.start,T)+1;if(dn===3||dn===4)A.push(['a',`${a.drug} D${dn}: ครบ 48–72 ชม. ทบทวน / de-escalate`]);else if(dn===7||dn===8)A.push(['a',`${a.drug} D${dn}: ครบ 7 วัน ทบทวนระยะเวลา`]);else if(dn>=14)A.push(['r',`${a.drug} D${dn}: ได้ยามา ≥ 14 วัน`])}
+  const iv=act.filter(a=>a.route==='IV');
+  if(iv.length){const ts=Object.keys(p.days).filter(d=>p.days[d].t&&pd(d)<=pd(T)).sort((a,b)=>pd(b)-pd(a));
+    if(ts.length>=2&&diff(ts[0],T)<=1&&ts.filter(d=>diff(d,T)<=2).length>=2){const lf=ts.find(d=>num(p.days[d].t)>=38);const since=lf?diff(lf,T):diff(ts[ts.length-1],T);
+      if(since>=2)A.push(['g',`ไม่มีไข้ ${since} วัน ขณะได้ ${iv.map(a=>a.drug).join(', ')} IV → พิจารณาเปลี่ยนเป็น PO`])}}
+  p.dev.filter(d=>devOn(d,T)&&['Foley','CVC','PICC','HDcath'].includes(d.t)).forEach(d=>{const n=diff(d.start,T)+1;if(n>=7)A.push(['a',`${devName(d)}${d.site?' '+d.site:''} ใส่มา ${d.pre&&d.auto?'≥':''}${n} วัน · ทบทวนความจำเป็น / พิจารณาถอดหรือเปลี่ยน`])});
+  {const b=bScr(p),sl=Object.keys(p.days).filter(d=>p.days[d].scr&&pd(d)<=pd(T)).sort((a,b2)=>pd(b2)-pd(a))[0];if(b&&sl&&!rrtAt(p,T)){const x=num(p.days[sl].scr),r=x/b;if(r>=1.5||x-b>=.3)A.push([r>=2?'r':'a',`AKI: SCr ${x} vs baseline ${b} (×${r.toFixed(1)}${r>=3?' · KDIGO 3':r>=2?' · KDIGO 2':' · KDIGO 1'}) · ${dm(sl)}`])}}
+  const rr=rrtAt(p,T);if(rr&&act.length)A.push(['a',`on ${rr} — ตรวจขนาดยา ${act.map(a=>a.drug).join(', ')} ให้เหมาะกับ ${rr} (CrCl จาก SCr ใช้ไม่ได้)`]);
+  const sc=Object.keys(p.days).filter(d=>p.days[d].scr&&pd(d)<=pd(T)).sort((a,b)=>pd(a)-pd(b));
+  if(act.length&&sc.length>=2&&!rr){const L=sc[sc.length-1],prev=sc.filter(d=>d!==L&&diff(d,L)<=3);if(prev.length){const c1=crcl(p,p.days[L].scr),cs=prev.map(d=>crcl(p,p.days[d].scr)).filter(v=>v!=null);
+    if(c1!=null&&cs.length){const mx=Math.max(...cs);if(c1<=mx*.7)A.push(['r',`CrCl ลดลง ${mx} → ${c1} mL/min · ตรวจ dose ยาที่ต้องปรับตามไต`])}
+    else{const s1=num(p.days[L].scr),mn=Math.min(...prev.map(d=>num(p.days[d].scr)));if(s1&&mn&&(s1>=1.5*mn||s1-mn>=.3))A.push(['r',`SCr เพิ่ม ${mn} → ${s1} mg/dL · ตรวจ dose ยาที่ต้องปรับตามไต`])}}}
+  return A}
+const alertHtml=(A,cls)=>A.map(([l,t])=>`<div class="${cls} x${l}">${esc(t)}</div>`).join('');
+
+/* ---------- history ---------- */
+const dmy=s=>okDate(s)?th(s,{day:'numeric',month:'short',year:'2-digit'}):'?';
+const atbDays=r=>okDate(r.s)&&okDate(r.e)&&pd(r.e)>=pd(r.s)?diff(r.s,r.e)+1:null;
+const los=r=>okDate(r.a)&&okDate(r.d)&&pd(r.d)>=pd(r.a)?diff(r.a,r.d):null;
+const near=(p,d)=>okDate(d)&&okDate(p.admit)&&diff(d,p.admit)<=90?' · ≤90 วันก่อน admit':'';
+const ESRDM=[['HD','HD'],['CAPD','CAPD'],['APD','APD'],['none','ยังไม่ได้ทำ RRT']];
+const dxList=p=>[...(p.bg.dxL||[]).map(d=>d==='ESRD (HD/CAPD)'&&p.bg.esrd?(p.bg.esrd==='none'?'ESRD (ยังไม่ได้ทำ RRT)':'ESRD on '+p.bg.esrd):d),p.bg.dx].filter(Boolean);
+function esrdSync(p){p.sup=p.sup||[];const m=p.bg.esrd,on=m&&m!=='none'&&(p.bg.dxL||[]).includes('ESRD (HD/CAPD)');const a=p.sup.find(x=>x.auto);
+  if(!on){if(a)p.sup=p.sup.filter(x=>x!==a);return}
+  if(a){a.m=m;a.date=p.admit;return}
+  if(!p.sup.some(x=>x.k==='rrt'&&x.date===p.admit))p.sup.push({id:uid(),k:'rrt',date:p.admit,m,note:'ESRD ทำประจำ',auto:1})}
+const admLines=p=>[...(p.bg.adm||[])].sort(byD('a')).map(r=>`${dmy(r.a)} – ${okDate(r.d)?dmy(r.d):'?'}${los(r)!=null?' ('+los(r)+' วัน)':''}${r.w?' '+r.w:''}${near(p,r.d||r.a)}`).concat(p.bg.admTx?[p.bg.admTx]:[]);
+const byD=k=>(x,y)=>String(y[k]||'').localeCompare(String(x[k]||''));
+const infLines=p=>[...(p.bg.infL||[])].sort(byD('d')).map(r=>[dmy(r.d),r.src==='Other'?(r.srcx||'อื่นๆ'):r.src?srcName(r.src):'',r.org,r.r].filter(x=>x&&x!=='?').join(' ')+near(p,r.d)).concat(p.bg.inf?[p.bg.inf]:[]);
+const atbLines=p=>[...(p.bg.atbL||[])].sort(byD('s')).map(r=>`${r.drug||'ไม่ระบุยา'} ${dmy(r.s)} – ${okDate(r.e)?dmy(r.e):'?'}${atbDays(r)!=null?' ('+atbDays(r)+' วัน)':''}${near(p,r.e||r.s)}`).concat(p.bg.atb?[p.bg.atb]:[]);
+const BGV=[['renal','ไต baseline',p=>bScr(p)||num(p.bg.bGfr)!=null?[[bScr(p)?'SCr '+p.bg.bScr:'',bGfr(p)!=null?'eGFR '+bGfr(p):'',p.bg.bNote?'('+p.bg.bNote+')':''].filter(Boolean).join(' · ')]:[]],['allergy','แพ้ยา',p=>p.bg.allergy?[p.bg.allergy]:[]],['dx','โรคประจำตัว',dxList],['inf','ประวัติการติดเชื้อ',infLines],['adm','ประวัติการนอน รพ.',admLines],['atb','ประวัติการได้รับยาฆ่าเชื้อ',atbLines],['other','ข้อมูลอื่นๆ',p=>p.bg.other?[p.bg.other]:[]]];
+
+/* ---------- derived ---------- */
+const refD=p=>p.closed&&okDate(p.closed.date)?p.closed.date:today();
+const OUT=[['home','กลับบ้าน'],['refer','ส่งต่อ / ย้าย รพ.'],['dead','เสียชีวิต'],['other','อื่นๆ']];
+const outName=o=>(OUT.find(x=>x[0]===o)||['',''])[1];
+const homeDays=h=>{const t=num(h.tabs),q=num(h.tpd),n=num(h.tot);return t&&q&&n?Math.floor(n/(t*q)):null};
+const homeEnd=h=>{const d=homeDays(h);return d&&okDate(h.start)?addD(h.start,d-1):''};
+const homeTxt=h=>{const d=homeDays(h),e=homeEnd(h);return [h.drug||'ไม่ระบุยา',h.str,h.tabs&&h.tpd?`ครั้งละ ${fmtTab(h.tabs)} เม็ด วันละ ${h.tpd} ครั้ง`:'',h.tot?h.tot+' เม็ด':'',d!=null?`→ ${d} วัน${e?' (ถึง '+dm(e)+')':''}`:''].filter(Boolean).join(' · ')};
+const fmtTab=v=>{const x=num(v);return x===.5?'½':x===1.5?'1½':String(v)};
+function histFrom(o){const g=JSON.parse(JSON.stringify(o.bg||{}));g.adm=g.adm||[];g.atbL=g.atbL||[];g.infL=g.infL||[];g.dxL=g.dxL||[];const dc=o.closed&&o.closed.date||'';
+  g.adm.push({a:o.admit,d:dc,w:(o.closed&&o.closed.dx)||''});
+  o.abx.forEach(a=>g.atbL.push({s:a.start,drug:a.drug+(a.route?' '+a.route:''),e:a.end||dc}));
+  (o.home||[]).forEach(h=>g.atbL.push({s:h.start||dc,drug:(h.drug||'ไม่ระบุยา')+' (กลับบ้าน)',e:homeEnd(h)}));
+  o.cul.filter(c=>c.res==='pos').forEach(c=>{const m=['H/C','U/C','S/C','Pus','CSF'].includes(c.src);g.infL.push({d:c.date,src:m?c.src:'Other',srcx:m?'':srcName(c.src),org:c.org||'',r:(c.flags||[]).join(', ')})});
+  g.devL=[...new Set((o.dev||[]).filter(d=>!d.end&&d.t!=='Other').map(d=>d.t))];
+  return{hn:o.hn,name:o.name,sex:o.sex,age:o.age,wt:o.wt,ht:o.ht,crclWt:o.crclWt,bed:'',admit:today(),bg:g,prevId:o.id}}
+const nDays=p=>{let m=diff(p.admit,refD(p));for(const a of p.abx)m=Math.max(m,diff(p.admit,a.start),a.end?diff(p.admit,a.end):0);for(const c of p.cul)m=Math.max(m,diff(p.admit,c.date));for(const x of p.sup||[])m=Math.max(m,diff(p.admit,x.date));for(const x of p.img||[])m=Math.max(m,diff(p.admit,x.date));for(const x of p.dev||[])m=Math.max(m,diff(p.admit,x.start),x.end?diff(p.admit,x.end):0);for(const d in p.days)m=Math.max(m,diff(p.admit,d));return Math.max(1,m+1)};
+const dayOf=(p,i)=>addD(p.admit,i);
+const aEnd=(p,a)=>a.end?diff(p.admit,a.end):Math.max(diff(p.admit,refD(p)),diff(p.admit,a.start));
+const regAt=(a,d)=>{let r=a.regs[0];for(const g of a.regs)if(pd(g.from)<=pd(d))r=g;return r};
+const regTxt=(a,r)=>[r.dose,a.route,r.freq].filter(Boolean).join(' ');
+const srcName=s=>(SRC.find(x=>x[0]===s)||[s,s])[1];
+const resName=r=>(RES.find(x=>x[0]===r)||['',''])[1];
+const shortOrg=o=>{const w=o.split(' ');return w.length<2||!/^[A-Z][a-z]+$/.test(w[0])||!/^[a-z]+$/.test(w[1])||['Mixed','Viridans','Nontuberculous'].includes(w[0])?o:w[0][0]+'. '+w.slice(1).join(' ')};
+const lastVal=(p,k)=>{const ds=Object.keys(p.days).filter(d=>p.days[d][k]).sort((a,b)=>pd(b)-pd(a));return ds[0]?[ds[0],p.days[ds[0]][k]]:null};
+const fmtN=v=>v==null?'':v.toLocaleString('en-US');
+
+/* ---------- views ---------- */
+function route(force){const h=force?'p-'+force:location.hash.slice(1);const p=h.startsWith('p-')?pts.find(x=>x.id===h.slice(2)):null;if(p!==cur){cur=p;firstScroll=true}render()}
+function render(){cur?renderPt():renderList()}
+
+async function exportAll(){const ps=pts.filter(p=>!p.demo),img={};
+  for(const p of ps)for(const x of p.img||[]){const o=await IMG.get(x.id);if(o)img[x.id]=o}
+  const name='idreview-backup-'+today()+'.json',txt=JSON.stringify({app:'idreview',v:1,at:new Date().toISOString(),patients:ps,img});
+  if(window.claude&&window.claude.use){const dl=await window.claude.use('downloads').catch(()=>null);if(dl){try{await dl.save({filename:name,data:txt});toast('บันทึกไฟล์ '+name)}catch(e){toast('ยังไม่ได้บันทึกไฟล์')}return}}
+  const file=new File([txt],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('บันทึกไฟล์ '+name)}
+async function importFile(f){let o;try{o=JSON.parse(await f.text())}catch(e){toast('อ่านไฟล์ไม่ได้');return}
+  if(!o||o.app!=='idreview'||!Array.isArray(o.patients)){toast('ไม่ใช่ไฟล์สำรองของแอปนี้');return}
+  const n=o.patients.length,same=o.patients.filter(x=>pts.some(p=>p.id===x.id)).length;
+  ask(`นำเข้าผู้ป่วย ${n} ราย${same?` (ทับข้อมูลเดิม ${same} ราย ด้วยข้อมูลในไฟล์)`:''} และรูป ${Object.keys(o.img||{}).length} รูป?`,async()=>{
+    for(const [id,v] of Object.entries(o.img||{}))if(v&&v.full)await IMG.put(id,v);
+    for(const raw of o.patients){const p=norm(raw);p.demo=false;pts=pts.filter(x=>x.id!==p.id&&!x.demo);pts.push(p);await put(p)}
+    render();toast('นำเข้าแล้ว '+n+' ราย')},'นำเข้า')}
+function renderList(){
+  const q=(app.dataset.q||'').toLowerCase();
+  const list=pts.filter(p=>!q||[p.hn,p.name,p.bed].join(' ').toLowerCase().includes(q));
+  app.innerHTML=`<div class="ph"><div><h1>ผู้ป่วยที่ติดตาม</h1><p class="mut" style="margin:0">เพิ่มผู้ป่วย แล้ว timeline จะสร้างตั้งแต่วัน admit ถึงวันนี้ให้อัตโนมัติ</p></div><div class="acts"><button class="btn em" id="addPt">+ เพิ่มผู้ป่วยใหม่</button></div></div>
+  <input id="q" placeholder="ค้นหา HN, ชื่อ, เตียง (รวมเคสที่ปิดแล้ว)" style="max-width:340px;margin-bottom:14px" value="${esc(app.dataset.q||'')}">
+  ${(()=>{const card=p=>{const n=diff(p.admit,today())+1;const on=p.closed?[]:p.abx.filter(a=>!a.end||pd(a.end)>=pd(today()));const pos=p.cul.filter(c=>c.res==='pos');
+  const al=alerts(p);
+  return `<div class="card"><button class="cbody" data-open="${esc(p.id)}"><span class="hn">HN ${esc(p.hn)} ${p.demo||p.sample?'<span class="tag r">ตัวอย่าง</span>':''}</span><span>${esc(p.name)} <span class="mut">${esc([p.sex==='M'?'ชาย':p.sex==='F'?'หญิง':'',p.age&&p.age+' ปี'].filter(Boolean).join(' '))}</span></span><span class="mut" style="font-size:14px">เตียง ${esc(p.bed||'-')} · admit ${esc(th(p.admit,{day:'numeric',month:'short',year:'2-digit'}))} · ${p.closed?`D/C ${esc(th(p.closed.date,{day:'numeric',month:'short',year:'2-digit'}))}${p.closed.out?' · '+esc(outName(p.closed.out)):''}`:`<b style="color:var(--ink)">D${n}</b>`}</span>
+  <span>${on.map(a=>`<span class="tag">${esc(a.drug)}</span>`).join('')}${pos.slice(0,3).map(c=>`<span class="tag r">${esc(c.src)}: ${esc(c.org?shortOrg(c.org):'growth')}</span>`).join('')}</span>${al.length?`<span class="cal">${alertHtml(al.slice(0,3),'ca')}${al.length>3?`<span class="mut" style="font-size:13px">และอีก ${al.length-3} รายการ</span>`:''}</span>`:''}</button>${p.closed?'':`<button class="btn em sm ctoday" data-today="${esc(p.id)}">+ กรอกวันนี้ D${n}</button><button class="btn ghost sm cdel" data-delpt="${esc(p.id)}" aria-label="ลบผู้ป่วย">ลบ</button>`}</div>`};
+    const act=list.filter(p=>!p.closed),done=list.filter(p=>p.closed).sort((a,b)=>pd(b.closed.date)-pd(a.closed.date));
+    return `<div class="cards">${act.map(card).join('')||'<p class="none">ไม่มีเคสที่กำลังติดตาม</p>'}</div>${done.length?`<details class="done"${q?' open':''}><summary>ปิดเคสแล้ว (${done.length})</summary><div class="cards">${done.map(card).join('')}</div></details>`:''}`})()}`;
+  app.insertAdjacentHTML('beforeend',`<div class="acts bot bk"><span class="mut" style="font-size:14px;margin-right:auto;align-self:center">สำรองข้อมูลทั้งหมด (รวมรูป) เป็นไฟล์ ไว้ย้ายเครื่องหรือย้ายระหว่างแอปออนไลน์กับออฟไลน์</span><button class="btn ghost" id="bkOut">สำรองเป็นไฟล์</button><label class="btn ghost" style="position:relative">นำเข้าจากไฟล์<input type="file" id="bkIn" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>`);
+  $('#bkOut').onclick=exportAll;$('#bkIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
+  $('#addPt').onclick=()=>ptForm(null);
+  $('#q').oninput=e=>{app.dataset.q=e.target.value;const pos=e.target.selectionStart;renderList();const q2=$('#q');q2.focus();q2.setSelectionRange(pos,pos)};
+}
+
+function renderPt(){
+  const _w=$('#tlw'),_sx=_w&&!firstScroll?_w.scrollLeft:null,_sy=scrollY;
+  const p=cur,n=nDays(p),tdi=diff(p.admit,today());
+  const isT=i=>i===tdi?' tdy':'';
+  const span=`grid-column:2/span ${n}`;
+  const tdOv=tdi>=0&&tdi<n?`<div class="td" style="--i:${tdi}"></div>`:'';
+  let h=`<div class="corner">Day</div>`+Array.from({length:n},(_,i)=>`<button class="dh${isT(i)}" data-day="${i}" title="เลือกสิ่งที่จะกรอกของวันนี้"><b>D${i+1}</b>${esc(dm(dayOf(p,i)))}</button>`).join('');
+  /* antibiotics */
+  const ab=[...p.abx].sort((a,b)=>pd(a.start)-pd(b.start));
+  h+=`<button class="gh" data-addabx="-1">ยาฆ่าเชื้อ (ATB)<i>+</i></button><div class="gf" data-trkadd="abx" style="${span}"></div>`;
+  for(const a of ab){const s=diff(p.admit,a.start),e=aEnd(p,a);const segs=a.regs.map((r,i)=>{const f=Math.max(s,diff(p.admit,r.from));const t=i<a.regs.length-1?diff(p.admit,a.regs[i+1].from)-1:e;return t>=f?`<span class="seg" style="flex:${t-f+1}">${esc(r.dose)} ${esc(r.freq)}</span>`:''}).join('');
+    h+=`<div class="lab">${esc(a.drug)}<small>${esc(a.route)} · ${a.end||p.closed?(e-s+1)+' วัน':'D'+(tdi-s+1)+' ยังให้อยู่'}</small></div><div class="trk" data-trk="abx" style="${span};--n:${n}">${tdOv}<button class="bar${a.end?'':' on'}" data-abx="${esc(a.id)}" style="grid-column:${s+1}/${e+2}" title="${esc(a.drug)}">${segs}</button></div>`}
+  if(!ab.length)h+=`<div class="lab"><small>ยังไม่มียา</small></div><div class="trk" data-trk="abx" style="${span};--n:${n}">${tdOv}<span class="emp">แตะวันที่เพื่อเพิ่มยา</span></div>`;
+  /* cultures */
+  h+=`<button class="gh" data-addcul="-1">เชื้อ / Culture<i>+</i></button><div class="gf" data-trkadd="cul" style="${span}"></div><div class="lab">ผลเพาะเชื้อ<small>${p.cul.length} รายการ</small></div><div class="trk" data-trk="cul" style="${span};--n:${n}">${tdOv}${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>{const s0=diff(p.admit,c.date);const e0=okDate(c.rep)&&pd(c.rep)>=pd(c.date)?diff(p.admit,c.rep):c.res==='pend'?Math.max(s0,Math.min(n-1,diff(p.admit,today()))):s0;const e1=Math.min(n-1,e0);
+  return `<button class="it ${esc(c.res)}${e1>s0?' span':''}${c.res==='pend'&&e1>s0?' open':''}" data-cul="${esc(c.id)}" style="grid-column:${s0+1}/${e1+2}" title="${esc(srcName(c.src)+' '+(c.org||resName(c.res))+' · ส่ง '+dm(c.date)+(c.rep?' · ผลออก '+dm(c.rep):''))}"><b>${esc(c.src)}${e1>s0?`<span class="cd">ส่ง ${esc(dm(c.date))}${c.res==='pend'?' · รอผล '+diff(c.date,today())+' วัน':okDate(c.rep)?' → ผล '+esc(dm(c.rep)):''}</span>`:''}</b>${esc(c.res==='pos'?(c.org?shortOrg(c.org):'Growth'):resName(c.res))}${c.flags.length?' '+esc(c.flags.join(' ')):''}</button>`}).join('')||'<span class="emp">แตะวันที่ส่งเพาะเชื้อ เพื่อใส่ผล</span>'}</div>`;
+  /* show only rows that have data (or that the user added) */
+  const pin=p.rowsOn||[],isPin=k=>pin.includes(k),hidden=[];
+  const unpin=k=>isPin(k)?`<button class="unpin" data-unpin="${k}" aria-label="ซ่อนแถว">×</button>`:'';
+  /* organ support */
+  const supK=['o2','rrt'].filter(k=>supL(p,k).length||isPin(k));['o2','rrt'].filter(k=>!supK.includes(k)).forEach(k=>hidden.push([k,SUPK[k][0]]));
+  if(supK.length)h+=`<div class="gh nc">การหายใจ / RRT</div><div class="gf nc" style="${span}"></div>`;
+  for(const k of supK){const l=supL(p,k).filter(x=>diff(p.admit,x.date)<n);const last=l[l.length-1];
+    const now=last&&!(k==='o2'&&last.m==='RA')&&!(k==='rrt'&&last.m==='off')?supName(k,last.m)+' · '+(diff(last.date,refD(p))+1)+' วัน':'';
+    h+=`<div class="lab">${esc(SUPK[k][0])}${l.length?'':unpin(k)}<small>${esc(now||(l.length?'':'แตะวันเพื่อเพิ่ม'))}</small></div><div class="trk" data-trk="${k}" style="${span};--n:${n}">${tdOv}${l.map((x,j)=>{const s0=Math.max(0,diff(p.admit,x.date));const e0=j<l.length-1?diff(p.admit,l[j+1].date)-1:n-1;const e1=Math.max(s0,Math.min(n-1,e0));const op=j===l.length-1&&!p.closed&&x.m!=='RA'&&x.m!=='off';
+      return `<button class="spl ${supCls(k,x.m)}${op?' open':''}" data-sup="${esc(x.id)}" style="grid-column:${s0+1}/${e1+2}" title="${esc(dm(x.date)+' '+supLbl(p,x)+(x.note?' · '+x.note:''))}">${esc(supLbl(p,x))}</button>`}).join('')}</div>`}
+  /* devices */
+  const dv=[...p.dev].sort((a,b)=>pd(a.start)-pd(b.start));
+  if(dv.length||isPin('dev'))h+=`<button class="gh" data-adddev="1">สาย / อุปกรณ์<i>+</i></button><div class="gf" data-trkadd="dev" style="${span}"></div>`;else hidden.push(['dev','สาย / อุปกรณ์']);
+  for(const d of dv){const pre=!!d.pre||pd(d.start)<pd(p.admit);const s0=Math.max(0,diff(p.admit,d.start));const e0=d.end?diff(p.admit,d.end):n-1;const e1=Math.max(s0,Math.min(n-1,e0));
+    h+=`<div class="lab">${esc(devName(d))}<small>${esc([d.site,d.end?devDays(d,d.end)+' วัน · ถอด '+dm(d.end):p.closed?devDays(d,p.closed.date)+' วัน':d.pre&&d.auto?'on มาก่อน admit · ยังอยู่':'D'+devDays(d,today())+' ยังอยู่'].filter(Boolean).join(' · '))}</small></div><div class="trk" data-trk="dev" style="${span};--n:${n}">${tdOv}<button class="spl dv${pre?' ol':''}${!d.end&&!p.closed?' open':''}" data-dev="${esc(d.id)}" style="grid-column:${s0+1}/${e1+2}" title="${esc(devName(d)+' '+(d.site||'')+' · ใส่ '+(d.pre&&d.auto?'ก่อน admit':dm(d.start))+(d.end?' · ถอด '+dm(d.end):''))}">${esc(devName(d))}${pre?' · on มาก่อน':''}${d.site?' · '+esc(d.site):''}</button></div>`}
+  if(!dv.length&&isPin('dev'))h+=`<div class="lab">${unpin('dev')}<small>ยังไม่มี</small></div><div class="trk" data-trk="dev" style="${span};--n:${n}">${tdOv}<span class="emp">แตะวันที่ใส่ Foley NG central line ฯลฯ</span></div>`;
+  /* photos */
+  if(p.img.length||isPin('img')){h+=`<div class="lab">รูปภาพ${p.img.length?'':unpin('img')}<small>${p.img.length} รูป</small></div><div class="trk" data-trk="img" style="${span};--n:${n}">${tdOv}${Array.from({length:n},(_,i)=>{const D=dayOf(p,i),l=p.img.filter(x=>x.date===D);return l.length?`<button class="it ph" data-imgday="${D}" style="grid-column:${i+1}"><b>📷 ${l.length}</b>${esc([...new Set(l.map(x=>imgKn(x.kind)))].join(', '))}</button>`:''}).join('')}${p.img.length?'':'<span class="emp">แตะวันเพื่อแนบรูป</span>'}</div>`}else hidden.push(['img','รูปภาพ']);
+  /* value rows */
+  const ds=Array.from({length:n},(_,i)=>p.days[dayOf(p,i)]||{});
+  const has=r=>ds.some(d=>r.show?!!r.show(d)[0]:r.calc?ds.some(x=>x.scr):!!d[r.k]);
+  let grp=null;
+  for(const r of ROWS){
+    if(r.g){grp=r.g;continue}
+    const data=has(r);if(!data&&!isPin(r.k)){if(!r.calc)hidden.push([r.k,(grp==='Physical exam'?'PE ':'')+r.l]);continue}
+    if(grp){h+=`<div class="gh nc">${esc(grp)}</div><div class="gf nc" style="${span}"></div>`;grp=null}
+    const bl=r.k==='scr'&&bScr(p)?'baseline '+p.bg.bScr:r.k==='egfr'&&bGfr(p)!=null?'baseline '+bGfr(p):'';
+    h+=`<div class="lab${r.calc?' calc':''}">${esc(r.l)}${data?'':unpin(r.k)}${r.u||bl?`<small>${esc([bl,r.u].filter(Boolean).join(' · '))}</small>`:''}</div>`;
+    for(let i=0;i<n;i++){const d=p.days[dayOf(p,i)]||{};
+      if(r.calc){const rr=rrtAt(p,dayOf(p,i));if(rr){h+=`<button class="c calc${isT(i)} mid" data-cell="scr" data-i="${i}" title="on ${esc(rr)} — CrCl/eGFR ใช้ประเมินไม่ได้">${esc(rr)}</button>`;continue}const v=r.calc(p,d);const man=r.k==='egfr'&&num(d.egfr)!=null;h+=`<button class="c calc${isT(i)}${v!=null&&r.f?' '+r.f(v):''}${man?' man':''}" data-cell="${r.k==='egfr'?'egfr':'scr'}" data-i="${i}" title="${man?'eGFR จาก lab':'คำนวณอัตโนมัติ'}">${v==null?'':fmtN(v)}</button>`;continue}
+      if(r.show){const[v,c]=r.show(d);h+=`<button class="c tx${isT(i)}${v&&c?' '+c:''}" data-cell="${r.fo}" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`;continue}
+      const v=d[r.k]||'';const x=num(v);
+      h+=`<button class="c${r.tx?' tx':' v'}${isT(i)}${v&&r.f&&x!=null?' '+r.f(x):''}${r.k==='scr'&&v?' '+akiCls(p,x):''}" data-cell="${r.k}" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`}
+  }
+  const on=p.closed?[]:p.abx.filter(a=>pd(a.start)<=pd(today())&&(!a.end||pd(a.end)>=pd(today())));
+  const lt=lastVal(p,'t'),ls=lastVal(p,'scr');const cc=ls?crcl(p,ls[1]):null;const dw=dosingWt(p);const b=bmi(p);
+  const pos=p.cul.filter(c=>c.res==='pos'),pend=p.cul.filter(c=>c.res==='pend');
+  const demo=[p.sex==='M'?'ชาย':p.sex==='F'?'หญิง':'',p.age&&p.age+' ปี',p.wt&&p.wt+' kg',p.ht&&p.ht+' cm',b&&'BMI '+b.toFixed(1)].filter(Boolean).join(' · ');
+  app.innerHTML=`<div class="ph"><div><button class="btn ghost sm" id="back" style="margin-bottom:8px">← รายชื่อผู้ป่วย</button><h1>HN ${esc(p.hn)}${p.name?' · '+esc(p.name):''}</h1>
+  <div class="meta">${p.ward?`<span>Ward <b>${esc(p.ward)}</b></span>`:''}<span>เตียง <b>${esc(p.bed||'-')}</b></span><span>Admit <b>${esc(th(p.admit,{day:'numeric',month:'short',year:'numeric'}))}</b></span>${p.closed?`<span>D/C <b>${esc(th(p.closed.date,{day:'numeric',month:'short',year:'numeric'}))}</b> · ${diff(p.admit,p.closed.date)} วัน</span><span class="tag ${p.closed.out==='dead'?'r':''}">ปิดเคส${p.closed.out?' · '+esc(outName(p.closed.out)):''}</span>`:`<span>วันนี้ <b>D${tdi+1}</b></span>`}${p.demo||p.sample?'<span class="tag r">ผู้ป่วยตัวอย่าง · แก้ได้และบันทึกจริง · ลบได้ที่ปุ่มล่างสุด</span>':''}</div></div>
+</div>
+  ${(()=>{const A=alerts(p);if(!A.length)return '';const top=A.filter(a=>a[0]==='r').concat(A.filter(a=>a[0]!=='r'));return `<div class="alerts">${alertHtml(top.slice(0,2),'pa')}${top.length>2?`<details><summary>+ แจ้งเตือนอีก ${top.length-2} ข้อ</summary><div class="alerts" style="margin:4px 0 0">${alertHtml(top.slice(2),'pa')}</div></details>`:''}</div>`})()}
+  <div class="stat">
+   ${p.bg.allergy?`<button data-bg="allergy" class="al"><span>แพ้ยา</span><b>${esc(p.bg.allergy)}</b></button>`:''}
+   ${p.closed?`<button data-addhome="1"><span>ยากลับบ้าน</span><b>${p.home.length?esc(p.home.map(h=>h.drug+(homeDays(h)!=null?' '+homeDays(h)+' วัน':'')).join(', ')):'—'}</b></button>`:on.length?on.map(a=>`<button data-abx="${esc(a.id)}"><span>ยาที่ให้อยู่</span><b>${esc(a.drug)} D${diff(a.start,today())+1}</b></button>`).join(''):''}
+   ${(()=>{const r=supAt(p,'rrt',refD(p));return r&&r.m!=='off'?`<button data-sup="${esc(r.id)}"><span>ไต</span><b>on ${esc(r.m)}</b></button>`:cc!=null?`<button data-fd="scr"><span>CrCl</span><b>${cc} mL/min</b></button>`:''})()}
+   ${lt?`<button data-fd="t"><span>Tmax ล่าสุด</span><b>${esc(lt[1])} °C</b></button>`:''}
+   ${(()=>{const o=supAt(p,'o2',refD(p));return o&&o.m!=='RA'?`<button data-sup="${esc(o.id)}"><span>การหายใจ</span><b>${esc(supName('o2',o.m))}</b></button>`:''})()}
+   ${(()=>{const D=refD(p);return p.dev.filter(d=>devOn(d,D)).map(d=>`<button data-dev="${esc(d.id)}"><span>สาย / อุปกรณ์</span><b>${esc(devName(d))} D${devDays(d,D)}</b></button>`).join('')})()}
+  </div>
+  <details class="hist"><summary>ประวัติผู้ป่วย<small>${esc([demo,dxList(p).join(', ')].filter(Boolean).join(' · '))}</small></summary>
+   <div class="hrow" data-bg="pt"><span>ผู้ป่วย</span><div>${esc(demo)||'—'}${dw&&ibw(p)?` · IBW ${ibw(p).toFixed(1)} · CrCl ใช้ ${esc(dw.n)} ${dw.w.toFixed(1)} kg`:''}</div></div>
+   ${BGV.map(([k,l,fn])=>{const v=fn(p);return `<div class="hrow" data-bg="${k}"><span>${l}</span><div>${v.length?v.map(esc).join(k==='dx'?', ':'<br>'):'<span class="mut" style="font-weight:400">— แตะเพื่อเพิ่ม</span>'}</div></div>`}).join('')}
+   <div class="hrow"><span></span><div><button class="btn ghost sm" data-bg="1">แก้ไขประวัติผู้ป่วย</button></div></div>
+  </details>
+  <div class="tlw" id="tlw"><div class="tl" id="tl" style="--n:${n}">${h}</div></div>
+  ${(()=>{const hk=hidden.map(x=>x[0]);const C=[['o2','การหายใจ / O₂'],['rrt','RRT'],['dev','สาย / อุปกรณ์'],['img','รูปภาพ'],['t,ev,sx','ไข้ / อาการ'],['scr,egfr','SCr / CrCl / eGFR'],['wbc,pmn,anc','CBC'],['lac','Lactate'],['ua','UA'],['gs','Gram stain'],['cxr','CXR'],['lab','Lab อื่นๆ'],['PE','PE'],['note','Note / plan']].map(([ks,l])=>[ks==='PE'?['PE']:ks.split(',').filter(k=>hk.includes(k)),l]).filter(c=>c[0].length&&(c[0][0]!=='PE'||PE.some(x=>hk.includes(x[0]))));
+   const peH=PE.filter(x=>hk.includes(x[0]));
+   return C.length?`<div class="addrow"><span>+ เพิ่มแถว</span>${C.map(([ks,l])=>ks[0]==='PE'?(peOpen?`<span class="pegrp"><button data-peopen="1" class="on">PE ▾</button>${peH.map(([k,lb])=>`<button data-pin="${k}">${esc(lb)}</button>`).join('')}</span>`:`<button data-peopen="1">PE ▸</button>`):`<button data-pin="${esc(ks.join(','))}">${esc(l)}</button>`).join('')}</div>`:''})()}
+  <p class="hint">แตะหัววันเพื่อเลือกว่าจะกรอกอะไร · แตะช่องว่างในแถวเพื่อเพิ่ม · แตะวันใดบนแถบ เพื่อเปลี่ยน / หยุด / ถอด ตั้งแต่วันนั้น</p>
+  <div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}
+  <h2 style="margin-top:22px">ยากลับบ้าน</h2>${p.home.map(h=>`<button class="ent" data-home="${esc(h.id)}"><div class="x"><div class="t">${esc(h.drug||'ไม่ระบุยา')} ${esc(h.str||'')}</div><div class="k">${esc(homeTxt(h).split(' · ').slice(h.str?2:1).join(' · '))}${h.note?' · '+esc(h.note):''}</div></div></button>`).join('')}<button class="btn ghost" data-addhome="1">+ เพิ่มยากลับบ้าน</button></div>
+  <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div>
+  <div class="acts bot"><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
+  fitCols();
+  const w=$('#tlw');
+  if(_sx!=null){w.scrollLeft=_sx;scrollTo(0,_sy)}
+  if(firstScroll){firstScroll=false;const cw=w.querySelector('.dh').offsetWidth,lw=w.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
+  $('#back').onclick=()=>{location.hash=''};
+  $('#sum').onclick=summary;
+  if(!p.closed){app.insertAdjacentHTML('beforeend',`<button class="btn em fab" id="fab">+ กรอกวันนี้ D${tdi+1}</button>`);$('#fab').onclick=()=>dayMenu(Math.min(tdi,n-1))}
+  if(pendingToday===p.id){pendingToday=null;dayMenu(Math.min(tdi,n-1))}
+  if(p.closed){$('#reopen').onclick=()=>{delete p.closed;save();toast('เปิดเคสอีกครั้งแล้ว')};$('#readmit').onclick=()=>ptForm(null,histFrom(p))}else $('#closeC').onclick=()=>closeForm(p);
+}
+function fitCols(){const w=$('#tlw'),t=$('#tl');if(!w||!t)return;t.style.removeProperty('--cw');const cs=getComputedStyle(t);const base=parseFloat(cs.getPropertyValue('--cw')),lw=parseFloat(cs.getPropertyValue('--lw')),n=+t.style.getPropertyValue('--n');const fit=Math.floor((w.clientWidth-lw-4)/n);if(fit>base)t.style.setProperty('--cw',Math.min(fit,220)+'px')}
+const rso=new ResizeObserver(()=>fitCols());rso.observe(document.body);
+
+/* ---------- events ---------- */
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-imgday],[data-peopen],[data-pin],[data-unpin],[data-fd],[data-delpt],[data-dev],[data-adddev],[data-sup],[data-open],[data-today],[data-home],[data-addhome],[data-day],[data-abx],[data-cul],[data-cell],[data-trk],[data-trkadd],[data-addabx],[data-addcul],[data-bg]');if(!t)return;
+  const d=t.dataset;
+  if(d.open){location.hash='p-'+d.open;return}
+  if(d.today){pendingToday=d.today;location.hash='p-'+d.today;return}
+  if(d.day){dayMenu(+d.day);return}
+  const tk=t.closest('.trk'),tD=tk?dayOf(cur,dayIdx(tk,e)):null;
+  if(d.abx){abxMenu(cur.abx.find(a=>a.id===d.abx),tD);return}
+  if(d.cul){const c=cur.cul.find(x=>x.id===d.cul);if(c)culForm(c);return}
+  if(d.sup){const x=cur.sup.find(y=>y.id===d.sup);if(!x)return;if(tD&&tD!==x.date&&pd(tD)>pd(x.date))supForm(null,x.k,tD);else supForm(x);return}
+  if(d.dev){const x=cur.dev.find(y=>y.id===d.dev);if(x)devMenu(x,tD||today());return}
+  if(d.adddev){devForm(null,today());return}
+  if(d.cell){dayForm(+d.i,d.cell);return}
+  if(d.bg){ptForm(cur,null,d.bg==='1'?'':d.bg);return}
+  if(d.imgday){imgView(d.imgday);return}
+  if(d.peopen){peOpen=!peOpen;render();return}
+  if(d.pin){cur.rowsOn=[...new Set([...(cur.rowsOn||[]),...d.pin.split(',')])];save();return}
+  if(d.unpin){cur.rowsOn=(cur.rowsOn||[]).filter(k=>k!==d.unpin);save();return}
+  if(d.fd){dayForm(Math.max(0,Math.min(diff(cur.admit,today()),nDays(cur)-1)),d.fd);return}
+  if(d.delpt){const z=pts.find(x=>x.id===d.delpt);if(z)ask('ลบผู้ป่วย HN '+z.hn+' ทั้งหมด?',async()=>{await drop(z);if(cur===z){cur=null;location.hash=''}render()});return}
+  if(d.home){homeForm(cur.home.find(h=>h.id===d.home));return}
+  if(d.addhome){homeForm(null);return}
+  if(d.addabx){abxForm(null,today());return}
+  if(d.addcul){culForm(null,today());return}
+  const k=d.trk||d.trkadd;if(k){const i=dayIdx(t,e);const D=dayOf(cur,i);k==='abx'?abxForm(null,D):SUPK[k]?supForm(null,k,D):k==='dev'?devForm(null,D):k==='img'?imgForm(D):culForm(null,D)}
+});
+function dayIdx(el,e){const r=el.getBoundingClientRect(),n=nDays(cur);return Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/(r.width/n))))}
+
+/* ---------- modal ---------- */
+let ov=null;
+function modal(title,body,onSave,extra='',opt={}){close();ov=document.createElement('div');ov.className='ov'+(opt.side?' side':'');
+  ov.innerHTML=`<div class="md" role="dialog" aria-modal="true" aria-label="${esc(title)}">${(()=>{const sb=onSave?`<button type="submit" form="mf" class="btn pri sm msave">${esc(opt.saveTxt||'บันทึก')}</button>`:'';return opt.side?`<div class="mh"><div class="mhr"><div style="flex:1;min-width:0">${opt.head||''}</div>${sb}</div></div>`:`<div class="mtop"><h3>${esc(title)}</h3>${sb}</div>`})()}<form id="mf" novalidate>${body}<div class="mdf">${extra}<span style="flex:1"></span><button type="button" class="btn ghost" data-x>ยกเลิก</button>${onSave?`<button class="btn pri">${opt.saveTxt||'บันทึก'}</button>`:''}</div></form></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-x]'))close()});
+  const f=ov.querySelector('#mf');hints(f);f.addEventListener('keydown',e=>enterNext(f,e));f.onsubmit=e=>{e.preventDefault();if(onSave&&onSave(new FormData(f),f)!==false){close();save()}};
+  const fi=opt.focus?f.querySelector('#'+opt.focus):f.querySelector('input:not([type=radio]):not([type=checkbox]),select');
+  if(fi&&(opt.focus||!matchMedia('(pointer:coarse)').matches)){fi.focus();if(opt.focus)fi.scrollIntoView({block:'center'})}
+  return f}
+const fields=f=>[...f.querySelectorAll('input:not([type=radio]):not([type=checkbox]),textarea,select')].filter(x=>!x.disabled&&x.offsetParent!==null);
+function hints(f){const l=fields(f);l.forEach((x,i)=>x.enterKeyHint=i===l.length-1?'done':'next')}
+function enterNext(f,e){if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;const t=e.target;if(t.tagName==='BUTTON')return;if(t.tagName==='TEXTAREA'&&e.shiftKey)return;
+  e.preventDefault();const l=fields(f);let i=l.indexOf(t);if(i<0){const all=[...f.querySelectorAll('input,textarea,select')];const k=all.indexOf(t);i=l.findIndex(x=>all.indexOf(x)>k)-1;if(i<-1)i=l.length-1}
+  const n=l[i+1];if(n){n.focus();n.scrollIntoView({block:'nearest'})}else if(f.querySelector('.mdf .btn.pri'))f.requestSubmit()}
+function close(){if(ov){ov.remove();ov=null}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.tog .chip');if(c){const i=c.querySelector('input');i.dataset.was=i.checked?'1':''}});
+document.addEventListener('click',e=>{const c=e.target.closest('.tog .chip');if(!c)return;const i=c.querySelector('input');if(e.target===i&&i.dataset.was){i.checked=false;i.dataset.was='';i.dispatchEvent(new Event('change',{bubbles:true}))}});
+function ask(msg,yes,lbl){const f=modal(msg,lbl?'':'<p class="mut" style="margin:0">ลบแล้วกู้คืนไม่ได้</p>',null,lbl?`<button type="button" class="btn em" id="yes">${lbl}</button>`:'<button type="button" class="btn danger" id="yes">ลบ</button>');f.querySelector('#yes').onclick=()=>{close();yes()}}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+const chips=(name,opts,val,cls='',type='radio')=>`<div class="chips ${cls}">${opts.map(([v,l])=>`<label class="chip"><input type="${type}" name="${name}" value="${esc(v)}"${(type==='radio'?val===v:(val||[]).includes(v))?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+const fld=(id,label,val,attr='')=>`<label class="f"><span>${label}</span><input id="${id}" name="${id}" value="${esc(val??'')}" ${attr}></label>`;
+const area=(id,label,val,attr='')=>`<label class="f"><span>${label}</span><textarea id="${id}" name="${id}" ${attr}>${esc(val??'')}</textarea></label>`;
+const dateF=(id,label,val,req=1)=>`<label class="f"><span>${label}</span><input type="date" id="${id}" name="${id}" value="${esc(val||'')}"></label>`;
+const bad=(f,id)=>{const el=f.querySelector('#'+id);el.style.borderColor='var(--rose)';el.focus();return false};
+
+/* patient: create / edit */
+const PFX=[['นาย','M'],['นาง','F'],['นางสาว','F'],['ด.ช.','M'],['ด.ญ.','F'],['Mr.','M'],['Mrs.','F'],['Ms.','F']];
+const pfxOf=n=>{n=(n||'').trim();return PFX.filter(z=>n.startsWith(z[0])).sort((a,b)=>b[0].length-a[0].length)[0]};
+function ptForm(p,seed,focus){const x=p||seed||{admit:today(),sex:'',bg:{dxL:[],adm:[],atbL:[],infL:[]},crclWt:'auto'};const g=x.bg;
+  const ISRC=[['H/C','H/C · Hemoculture (blood)'],['U/C','U/C · Urine'],['S/C','S/C · Sputum'],['Pus','Pus'],['CSF','CSF'],['Other','อื่นๆ']];
+  const infRow=r=>{const k=uid();let src=r.src||'',sx=r.srcx||'';if(src&&!ISRC.some(z=>z[0]===src)){sx=sx||srcName(src);src='Other'}
+    return `<div class="lrow inf"><label class="mini"><span>วันที่</span><input type="date" name="inf_d" value="${esc(r.d||'')}"></label><label class="mini"><span>เชื้อ</span><input name="inf_o" class="org" placeholder="พิมพ์ชื่อเต็มหรือชื่อย่อ" value="${esc(r.org||'')}" autocomplete="off"></label><button type="button" class="xb" data-rm aria-label="ลบแถว">×</button>
+    <div class="mini full"><span>แหล่งเชื้อ</span>${chips('is'+k,ISRC,src,'r tog')}<input name="inf_x" placeholder="ระบุแหล่ง เช่น pleural fluid, bile" value="${esc(sx)}" autocomplete="off"${src==='Other'?'':' hidden'}></div>
+    <div class="mini full"><span>ดื้อยา <span style="font-weight:400">เลือกได้หลายอัน</span></span>${chips('ir'+k,FLAGS.map(z=>[z,z]),String(r.r||'').split(', '),'r','checkbox')}</div></div>`};
+  const admRow=r=>`<div class="lrow"><label class="mini"><span>Admit</span><input type="date" name="adm_a" value="${esc(r.a||'')}"></label><label class="mini"><span>D/C</span><input type="date" name="adm_d" value="${esc(r.d||'')}"></label><label class="mini wide"><span>โรค / เหตุผล</span><input name="adm_w" value="${esc(r.w||'')}" autocomplete="off"></label><span class="days"></span><button type="button" class="xb" data-rm aria-label="ลบแถว">×</button></div>`;
+  const atbRow=r=>`<div class="lrow"><label class="mini"><span>วันที่เริ่ม</span><input type="date" name="atb_s" value="${esc(r.s||'')}"></label><label class="mini wide"><span>ยา</span><input name="atb_n" class="drugp" placeholder="ค้นหายา" value="${esc(r.drug||'')}" autocomplete="off"></label><label class="mini"><span>วันสุดท้าย</span><input type="date" name="atb_e" value="${esc(r.e||'')}"></label><span class="days"></span><button type="button" class="xb" data-rm aria-label="ลบแถว">×</button></div>`;
+  const f=modal(p?'แก้ไขข้อมูลผู้ป่วย':seed?'Admit รอบใหม่':'เพิ่มผู้ป่วยใหม่',`<p class="mut" style="margin:-4px 0 0;font-size:14px">${seed?'ดึงข้อมูลผู้ป่วยและประวัติจาก admit ครั้งก่อนมาให้แล้ว แก้ได้ทุกช่อง':'ไม่มีช่องไหนบังคับ กด Enter เพื่อไปช่องถัดไป'}</p>
+  <div class="grid">${fld('hn','HN',x.hn,'autocomplete="off"')}${fld('bed','เตียง',x.bed,'autocomplete="off"')}${dateF('admit','วันที่ admit',x.admit)}</div><div id="prevBox"></div>
+  <div class="f" style="font-size:14px;font-weight:600">คำนำหน้า <span class="u">เลือกแล้วเลือกเพศให้อัตโนมัติ</span><div class="chips" id="pfxB">${PFX.map(z=>`<button type="button" class="pfx" data-pfx="${z[0]}" data-sx="${z[1]}">${z[0]}</button>`).join('')}</div></div>
+  ${fld('name','ชื่อ-สกุล',x.name,'autocomplete="off"')}
+  <div class="f" style="font-size:14px;font-weight:600">เพศ${chips('sex',[['M','ชาย'],['F','หญิง']],x.sex,'g')}</div>
+  <div class="grid">${fld('age','อายุ <span class="u">ปี</span>',x.age,'inputmode="numeric" autocomplete="off"')}${fld('wt','น้ำหนัก <span class="u">kg</span>',x.wt,'inputmode="decimal" autocomplete="off"')}${fld('ht','ส่วนสูง <span class="u">cm</span>',x.ht,'inputmode="decimal" autocomplete="off"')}</div>
+  <div class="f" style="font-size:14px;font-weight:600">น้ำหนักที่ใช้คำนวณ CrCl (Cockcroft-Gault)${chips('crclWt',[['auto','อัตโนมัติ: IBW / AdjBW ถ้าอ้วน'],['abw','น้ำหนักจริง']],x.crclWt,'g')}</div>
+  <div class="grid">${fld('bScr','Baseline SCr <span class="u">mg/dL</span>',g.bScr,'inputmode="decimal" autocomplete="off"')}${fld('bGfr','Baseline eGFR <span class="u">mL/min/1.73m²</span>',g.bGfr,'inputmode="decimal" autocomplete="off"')}${fld('bNote','ค่า baseline จาก <span class="u">เช่น OPD ก.ย. 69</span>',g.bNote,'autocomplete="off"')}</div>
+  ${area('bg_allergy','แพ้ยา',g.allergy,'rows="1"')}
+  <div class="f" style="font-size:14px;font-weight:600">โรคประจำตัว <span class="u">แตะเลือกได้หลายโรค</span>${chips('dxL',DX.map(d=>[d,d]),g.dxL||[],'g','checkbox')}<div id="esrdB" style="gap:4px;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--soft)" ${(g.dxL||[]).includes('ESRD (HD/CAPD)')?'':'hidden'}>ESRD on RRT แบบไหน <span class="u">จะลงแถว RRT ใน timeline ตั้งแต่ D1 ให้</span>${chips('esrd',ESRDM,g.esrd||'','r tog')}</div></div>
+  <div class="f" style="font-size:14px;font-weight:600">สาย / อุปกรณ์ที่ on อยู่ก่อน admit <span class="u">จะลงแถวใน timeline ตั้งแต่ D1 · ใส่วันที่ใส่ได้ภายหลังโดยแตะแถบ</span>${chips('devL',DEV.filter(d=>d[0]!=='Other').map(d=>[d[0],d[1]]),g.devL||[],'g','checkbox')}</div>
+  ${fld('bg_dx','โรคประจำตัวอื่นๆ',g.dx,'autocomplete="off"')}
+  <div class="f" style="font-size:14px;font-weight:600">ประวัติการติดเชื้อ<div class="lst" id="infL">${(g.infL||[]).map(infRow).join('')}</div><button type="button" class="btn ghost sm" id="addInf" style="justify-self:start">+ เพิ่มการติดเชื้อ</button></div>${g.inf?area('bg_inf','หมายเหตุการติดเชื้อ (ข้อมูลเดิม)',g.inf):''}
+  <div class="f" style="font-size:14px;font-weight:600">ประวัติการนอน รพ.<div class="lst" id="admL">${(g.adm||[]).map(admRow).join('')}</div><button type="button" class="btn ghost sm" id="addAdm" style="justify-self:start">+ เพิ่มครั้งที่นอน รพ.</button></div>
+  <div class="f" style="font-size:14px;font-weight:600">ประวัติการได้รับยาฆ่าเชื้อ<div class="lst" id="atbL">${(g.atbL||[]).map(atbRow).join('')}</div><button type="button" class="btn ghost sm" id="addAtb" style="justify-self:start">+ เพิ่มยา</button></div>
+  ${g.admTx||g.atb?area('bg_admTx','หมายเหตุการนอน รพ. (ข้อมูลเดิม)',g.admTx)+area('bg_atb','หมายเหตุยาฆ่าเชื้อ (ข้อมูลเดิม)',g.atb):''}
+  ${area('bg_other','ข้อมูลอื่นๆ',g.other)}
+  ${p?'<p class="mut" style="margin:0;font-size:13px">เปลี่ยนวัน admit แล้ว D1 จะนับจากวันใหม่ ข้อมูลรายวันยังอยู่ตามวันที่เดิม</p>':''}`,
+  (fd,f)=>{let ad=fd.get('admit');if(!okDate(ad))ad=p?p.admit:today();
+    if(p){let m=0;for(const c of p.cul)m=Math.min(m,diff(ad,c.date));for(const a of p.abx)m=Math.min(m,diff(ad,a.start));for(const d in p.days)m=Math.min(m,diff(ad,d));if(m<0){toast('มีข้อมูลก่อนวัน admit ใหม่');return bad(f,'admit')}}
+    const v=k=>(fd.get(k)||'').trim();
+    const o={hn:v('hn'),bed:v('bed'),admit:ad,name:v('name'),sex:fd.get('sex')||'',age:v('age'),wt:v('wt'),ht:v('ht'),crclWt:fd.get('crclWt')||'auto',bg:{}};
+    ['allergy','dx','inf','other','admTx','atb'].forEach(k=>{const t=v('bg_'+k);if(t)o.bg[k]=t});['bScr','bGfr','bNote'].forEach(k=>{const t=v(k);if(t)o.bg[k]=t});
+    o.bg.dxL=fd.getAll('dxL');o.bg.devL=fd.getAll('devL');if(o.bg.dxL.includes('ESRD (HD/CAPD)')&&fd.get('esrd'))o.bg.esrd=fd.get('esrd');
+    o.bg.infL=[...f.querySelectorAll('#infL .lrow')].map(r=>{const q=n=>(r.querySelector(`input[name^=${n}]:checked`)||{}).value||'';const src=q('is');return{d:r.querySelector('[name=inf_d]').value,src,srcx:src==='Other'?r.querySelector('[name=inf_x]').value.trim():'',org:r.querySelector('[name=inf_o]').value.trim(),r:[...r.querySelectorAll('input[name^=ir]:checked')].map(i=>i.value).join(', ')}}).filter(r=>r.d||r.src||r.org||r.r);
+    o.bg.adm=[...f.querySelectorAll('#admL .lrow')].map(r=>({a:r.querySelector('[name=adm_a]').value,d:r.querySelector('[name=adm_d]').value,w:r.querySelector('[name=adm_w]').value.trim()})).filter(r=>r.a||r.d||r.w);
+    o.bg.atbL=[...f.querySelectorAll('#atbL .lrow')].map(r=>({s:r.querySelector('[name=atb_s]').value,drug:r.querySelector('[name=atb_n]').value.trim(),e:r.querySelector('[name=atb_e]').value})).filter(r=>r.s||r.drug||r.e);
+    if(p){Object.assign(p,o);esrdSync(p);devSync(p)}else{const np=norm(Object.assign({id:uid()},o,x.prevId?{prevId:x.prevId}:{}));esrdSync(np);devSync(np);pts=pts.filter(z=>!z.demo);pts.unshift(np);put(np);close();location.hash='p-'+np.id;return false}},
+  p?'<button type="button" class="btn danger" id="delPt">ลบผู้ป่วย</button>':'',{saveTxt:p?'บันทึก':'สร้าง timeline'});
+  const upd=()=>{f.querySelectorAll('#admL .lrow').forEach(r=>{const n=los({a:r.querySelector('[name=adm_a]').value,d:r.querySelector('[name=adm_d]').value});r.querySelector('.days').textContent=n!=null?n+' วัน':''});
+    f.querySelectorAll('#atbL .lrow').forEach(r=>{const n=atbDays({s:r.querySelector('[name=atb_s]').value,e:r.querySelector('[name=atb_e]').value});r.querySelector('.days').textContent=n!=null?n+' วัน':''})};
+  f.addEventListener('input',upd);upd();
+  const nm=f.querySelector('#name'),setSx=v=>{const r=f.querySelector(`input[name=sex][value=${v}]`);if(r&&!r.checked){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))}},
+    pfxMark=()=>{const z=pfxOf(nm.value);f.querySelectorAll('.pfx').forEach(b=>b.classList.toggle('on',!!z&&b.dataset.pfx===z[0]))};
+  f.querySelector('#pfxB').addEventListener('click',e=>{const b=e.target.closest('.pfx');if(!b)return;const z=pfxOf(nm.value);let rest=(z?nm.value.trim().slice(z[0].length):nm.value).trim();
+    nm.value=b.dataset.pfx+(/^[A-Z]/i.test(b.dataset.pfx)?' ':'')+rest;setSx(b.dataset.sx);pfxMark();nm.focus();nm.setSelectionRange(nm.value.length,nm.value.length)});
+  nm.addEventListener('input',()=>{const z=pfxOf(nm.value);if(z)setSx(z[1]);pfxMark()});pfxMark();
+  f.addEventListener('change',e=>{const t=e.target;if(t.name==='dxL'&&t.value==='ESRD (HD/CAPD)'){f.querySelector('#esrdB').hidden=!t.checked;return}if(t.name&&t.name.startsWith('is')){const x=t.closest('.lrow').querySelector('[name=inf_x]');x.hidden=t.value!=='Other';if(!x.hidden)x.focus();hints(f)}});
+  const addTo=(id,html)=>{const l=f.querySelector(id);l.insertAdjacentHTML('beforeend',html);hints(f);l.lastElementChild.querySelector('input,select').focus()};
+  f.querySelector('#addInf').onclick=()=>addTo('#infL',infRow({}));
+  f.querySelector('#addAdm').onclick=()=>addTo('#admL',admRow({}));
+  f.querySelector('#addAtb').onclick=()=>addTo('#atbL',atbRow({}));
+  f.addEventListener('click',e=>{const b=e.target.closest('.lrow [data-rm]');if(b)b.closest('.lrow').remove()});
+  if(focus){const F={renal:'#bScr',pt:'#age',allergy:'#bg_allergy',dx:'input[name=dxL]',inf:'#infL',adm:'#admL',atb:'#atbL',other:'#bg_other',dev:'input[name=devL]'};let el=f.querySelector(F[focus]||'#'+focus);if(el){const box=el.matches('input[type=checkbox]')?el.closest('.f'):el;setTimeout(()=>{box.scrollIntoView({block:'center'});box.classList.add('flash');if(el.matches('input:not([type=checkbox]),textarea'))el.focus({preventScroll:true});else{const i=box.querySelector('input:not([type=checkbox]):not([type=radio]),textarea');if(i&&focus!=='dx'&&focus!=='dev')i.focus({preventScroll:true});else document.activeElement.blur()}},60)}}
+  if(!p){const hb=f.querySelector('#prevBox'),hi=f.querySelector('#hn');const chk=()=>{const v=hi.value.trim().toLowerCase();const m=v?pts.filter(z=>!z.demo&&String(z.hn).trim().toLowerCase()===v&&z.id!==x.prevId).sort((a,b)=>pd(b.admit)-pd(a.admit)):[];
+      if(!m.length){hb.innerHTML='';return}const o=m[0];hb.innerHTML=`<div class="prev"><div><b>HN นี้เคย admit ${m.length} ครั้ง</b><br><span class="mut">ล่าสุด ${esc(dmy(o.admit))}${o.closed?' – '+esc(dmy(o.closed.date)):' (ยังไม่ปิดเคส)'}${o.name?' · '+esc(o.name):''}</span></div><button type="button" class="btn em sm" id="pull">ดึงข้อมูลเดิมเป็นประวัติ</button></div>`;
+      hb.querySelector('#pull').onclick=()=>{const sd=histFrom(o);sd.hn=hi.value.trim();sd.bed=f.querySelector('#bed').value.trim();const ad=f.querySelector('#admit').value;if(okDate(ad))sd.admit=ad;ptForm(null,sd);toast('ดึงประวัติจาก admit ครั้งก่อนแล้ว')}};
+    hi.addEventListener('input',chk);chk()}
+  if(p)f.querySelector('#delPt').onclick=()=>ask('ลบผู้ป่วย HN '+p.hn+' ทั้งหมด?',async()=>{await drop(p);cur=null;location.hash='';render()});
+}
+
+/* close case */
+function closeForm(p){const c=p.closed||{date:today(),out:'home'};
+  modal('ปิดเคส · HN '+p.hn,`${dateF('dc','วันที่ D/C / สิ้นสุดการติดตาม',c.date)}
+  <div class="f" style="font-size:14px;font-weight:600">สถานะ${chips('out',OUT,c.out,'g')}</div>
+  ${fld('dx','Final diagnosis',c.dx,'autocomplete="off" placeholder="เช่น ESBL K. pneumoniae bacteremia from CAUTI"')}
+  ${area('cnote','หมายเหตุ',c.note)}
+  <div class="live">ยาที่ยังให้อยู่จะสิ้นสุดที่วัน D/C อัตโนมัติ · ยากลับบ้าน ${p.home.length?p.home.length+' รายการ':'ยังไม่ได้ใส่'} (เพิ่มได้ในหน้าผู้ป่วย)</div>`,
+  (fd)=>{let d=fd.get('dc');if(!okDate(d))d=today();if(pd(d)<pd(p.admit))d=p.admit;p.closed={date:d,out:fd.get('out')||'',dx:fd.get('dx').trim(),note:fd.get('cnote').trim()};toast('ปิดเคสแล้ว')},'',{saveTxt:'ปิดเคส'})}
+
+/* discharge antibiotics: tablets and days */
+function homeForm(h0){const p=cur,h=h0||{start:p.closed?p.closed.date:today(),tabs:'1',tpd:''};
+  const qb=(id,opts)=>`<div class="chips">${opts.map(([v,l])=>`<button type="button" class="btn ghost sm" data-q="${id}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const f=modal(h0?'แก้ไขยากลับบ้าน':'ยากลับบ้าน',`${fld('hdrug','ชื่อยา <span class="u">ค้นจากบัญชียา หรือพิมพ์เอง</span>',h.drug,'class="drugp" placeholder="เช่น augmentin, cipro, bactrim" autocomplete="off"')}
+  ${fld('hstr','ขนาดต่อเม็ด',h.str,'autocomplete="off" placeholder="เช่น 500 mg"')}
+  <div class="grid"><div class="f" style="font-size:14px;font-weight:600"><label for="tabs">ครั้งละกี่เม็ด</label><input id="tabs" name="tabs" value="${esc(h.tabs||'')}" inputmode="decimal" autocomplete="off">${qb('tabs',[['0.5','½'],['1','1'],['2','2'],['3','3']])}</div>
+  <div class="f" style="font-size:14px;font-weight:600"><label for="tpd">วันละกี่ครั้ง</label><input id="tpd" name="tpd" value="${esc(h.tpd||'')}" inputmode="numeric" autocomplete="off">${qb('tpd',[['1','OD'],['2','BID'],['3','TID'],['4','QID']])}</div></div>
+  <div class="grid">${fld('tot','จำนวนเม็ดที่จ่ายทั้งหมด',h.tot,'inputmode="numeric" autocomplete="off"')}${dateF('hst','เริ่มกินวันที่',h.start)}</div>
+  <div class="live big" id="hres"></div>
+  ${fld('hnote','วิธีกิน / หมายเหตุ',h.note,'autocomplete="off" placeholder="เช่น หลังอาหาร"')}`,
+  (fd)=>{const o={id:h.id||uid(),drug:fd.get('hdrug').trim(),str:fd.get('hstr').trim(),tabs:fd.get('tabs').trim(),tpd:fd.get('tpd').trim(),tot:fd.get('tot').trim(),start:okDate(fd.get('hst'))?fd.get('hst'):h.start,note:fd.get('hnote').trim()};if(h0)Object.assign(h0,o);else p.home.push(o)},
+  h0?'<button type="button" class="btn danger" id="delH">ลบ</button>':'');
+  const upd=()=>{const o={tabs:f.querySelector('#tabs').value,tpd:f.querySelector('#tpd').value,tot:f.querySelector('#tot').value,start:f.querySelector('#hst').value};const d=homeDays(o),e=homeEnd(o);const per=num(o.tabs)*num(o.tpd);
+    f.querySelector('#hres').innerHTML=d!=null?`กินได้ <b>${d} วัน</b>${e?' · ถึง '+esc(th(e,{weekday:'short',day:'numeric',month:'short'})):''}<br><span class="mut">ใช้วันละ ${fmtN(per)} เม็ด${num(o.tot)-d*per>0?' · เหลือ '+fmtN(num(o.tot)-d*per)+' เม็ด':''}</span>`:'ใส่ครั้งละกี่เม็ด วันละกี่ครั้ง และจำนวนเม็ด เพื่อคำนวณจำนวนวัน'};
+  f.addEventListener('input',upd);upd();
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){const i=f.querySelector('#'+b.dataset.q);i.value=b.dataset.v;upd();const n=b.dataset.q==='tabs'?f.querySelector('#tpd'):f.querySelector('#tot');n.focus()}});
+  if(h0)f.querySelector('#delH').onclick=()=>ask('ลบยากลับบ้านนี้?',()=>{p.home=p.home.filter(x=>x!==h0);save()});
+}
+
+/* tap a day: choose what to enter first */
+function dayMenu(i){const p=cur,D=dayOf(p,i);const pend=p.cul.filter(c=>c.res==='pend').sort((a,b)=>pd(b.date)-pd(a.date));
+  const other=[['t','ไข้ / อาการ'],['scr','SCr'],['wbc','CBC'],['lac','Lactate'],['ua_wbc','UA'],['gsL','Gram stain'],['cxr','CXR / lab อื่น'],['pe_gen','PE'],['note','Note / plan']];
+  const f=modal('',`<div class="menu">
+   <button type="button" class="add a" data-m="abx">ยาฆ่าเชื้อ<small>เริ่มยาวันนี้</small></button>
+   <button type="button" class="add u" data-m="send">ส่งเพาะเชื้อ<small>บันทึกว่าส่งอะไร รอผล</small></button>
+   <button type="button" class="add r" data-m="res">ผลเพาะเชื้อ<small>${pend.length?pend.length+' รายการรอผล':'ใส่ผลเชื้อ'}</small></button>
+   <button type="button" class="add c" data-m="day">ข้อมูลอื่นๆ<small>ไข้ lab UA gram PE</small></button>
+   <button type="button" class="add s" data-m="sup">การหายใจ / RRT<small>ใส่ท่อ ถอดท่อ O₂ · HD CRRT</small></button>
+   <button type="button" class="add d" data-m="dev">สาย / อุปกรณ์<small>Foley NG central line</small></button>
+   <button type="button" class="add c" data-m="img" style="grid-column:1/-1;min-height:52px">📷 แนบรูป<small>gram stain แผล ผล lab ภาพถ่าย</small></button></div>
+   <div id="sub"></div>`,null,'',{side:1,head:`<h3 style="margin:0">D${i+1} · ${esc(th(D,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</h3><div class="mut" style="font-size:14px">จะกรอกอะไร</div>`});
+  const sub=f.querySelector('#sub');
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-pc],[data-fo]');if(!b)return;const m=b.dataset.m;
+    if(m==='abx')abxForm(null,D);else if(m==='sup')supForm(null,'o2',D);else if(m==='dev')devForm(null,D);else if(m==='img')imgForm(D);else if(m==='send')culForm(null,D,1);
+    else if(m==='res'){if(!pend.length){culForm(null,D);return}sub.innerHTML=`<div class="sec" style="margin:14px 0 8px">เลือกรายการที่รอผล</div>${pend.map(c=>`<button type="button" class="ent" data-pc="${esc(c.id)}"><div class="x"><div class="t">${esc(srcName(c.src))} ${esc(c.spec||'')}</div><div class="k">ส่งวันที่ ${esc(dm(c.date))} · D${diff(p.admit,c.date)+1}</div></div></button>`).join('')}<button type="button" class="btn ghost" data-m="new">+ ผลเชื้อรายการใหม่</button>`}
+    else if(m==='new')culForm(null,D);
+    else if(m==='day')sub.innerHTML=`<div class="sec" style="margin:14px 0 8px">ไปที่หัวข้อ</div><div class="chips">${other.map(([k,l])=>`<button type="button" class="btn ghost" data-fo="${k}">${l}</button>`).join('')}</div>`;
+    else if(b.dataset.pc){const c=p.cul.find(x=>x.id===b.dataset.pc);if(c)culForm(c)}
+    else if(b.dataset.fo)dayForm(i,b.dataset.fo)});
+}
+
+/* one day: everything in one drawer */
+function imgForm(D){const p=cur;let files=[];
+  const f=modal('แนบรูป · '+dm(D),`${dateF('date','วันที่',D)}
+  <div class="f" style="font-size:14px;font-weight:600">ชนิด${chips('kind',IMGK,'gram','r')}</div>
+  <label class="btn em" style="justify-self:start;position:relative;overflow:hidden">📷 ถ่ายรูป / เลือกรูป<input type="file" id="pic" accept="image/*" multiple style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+  <div id="prev" class="thumbs"></div>
+  ${fld('cap','คำอธิบาย',' ','autocomplete="off" placeholder="เช่น sputum: GPC in clusters, แผล Lt foot D3"')}
+  <p class="mut" style="font-size:13px;margin:0">รูปถูกย่อขนาดก่อนเก็บ และเก็บในที่เก็บข้อมูลส่วนตัวของคุณเท่านั้น</p>`,
+  (fd,f)=>{if(!files.length){toast('ยังไม่ได้เลือกรูป');return false}const date=okDate(fd.get('date'))?fd.get('date'):D,kind=fd.get('kind')||'other',cap=(fd.get('cap')||'').trim();
+    const btn=f.querySelector('.msave');if(btn)btn.disabled=true;
+    (async()=>{let ok=0;for(const fl of files){try{const o=await packImg(fl);const id=uid();await IMG.put(id,{full:o.full,thumb:o.thumb});p.img.push({id,date,kind,cap});ok++}catch(e){toast('รูปหนึ่งบันทึกไม่ได้')}}save();toast('แนบรูปแล้ว '+ok+' รูป')})();},'',{saveTxt:'บันทึกรูป'});
+  f.querySelector('#cap').value='';
+  f.querySelector('#pic').addEventListener('change',e=>{files=[...e.target.files];const pv=f.querySelector('#prev');pv.textContent='';files.forEach(fl=>{const im=document.createElement('img');im.src=URL.createObjectURL(fl);pv.appendChild(im)})});
+}
+async function imgView(D,start){const p=cur;const l=p.img.filter(x=>x.date===D);if(!l.length)return;let i=Math.max(0,l.findIndex(x=>x.id===start));
+  const f=modal('รูป · '+dm(D)+' (D'+(diff(p.admit,D)+1)+')',`<div class="pv"><div class="pvimg" id="pvw"><img id="pvi" alt=""></div><div class="pvcap" id="pvc"></div><div class="nav" style="justify-content:center"><button type="button" class="btn ghost sm" id="ppv">‹</button><span id="pvn" class="mut"></span><button type="button" class="btn ghost sm" id="pnx">›</button></div><div class="thumbs" id="pvt"></div></div>`,null,
+  '<button type="button" class="btn danger" id="pdel">ลบรูปนี้</button><button type="button" class="btn ghost" id="padd">+ เพิ่มรูปวันนี้</button>');
+  const im=f.querySelector('#pvi');
+  const show=async()=>{const x=l[i];f.querySelector('#pvc').textContent=imgKn(x.kind)+(x.cap?' · '+x.cap:'');f.querySelector('#pvn').textContent=(i+1)+' / '+l.length;im.removeAttribute('src');const o=await IMG.get(x.id);if(l[i]===x){if(o)im.src=o.full;else f.querySelector('#pvc').textContent='โหลดรูปไม่ได้ (อาจเก็บไว้ในเครื่องอื่น)'}
+    f.querySelectorAll('#pvt img').forEach((t,j)=>t.classList.toggle('on',j===i))};
+  const tb=f.querySelector('#pvt');l.forEach((x,j)=>{const t=document.createElement('img');t.alt='';tb.appendChild(t);t.onclick=()=>{i=j;show()};IMG.get(x.id).then(o=>{if(o)t.src=o.thumb})});
+  f.querySelector('#ppv').onclick=()=>{i=(i-1+l.length)%l.length;show()};f.querySelector('#pnx').onclick=()=>{i=(i+1)%l.length;show()};
+  f.querySelector('#pvw').onclick=()=>f.querySelector('#pvw').classList.toggle('zoom');
+  f.querySelector('#padd').onclick=()=>imgForm(D);
+  f.querySelector('#pdel').onclick=()=>{const x=l[i];ask('ลบรูปนี้?',()=>{p.img=p.img.filter(y=>y!==x);IMG.del(x.id);save()})};
+  show();
+}
+
+function devMenu(d,D){const p=cur;const on=devOn(d,D)&&!(d.end&&d.end===D);
+  const f=modal(devName(d)+(d.site?' · '+d.site:''),`<div class="mut" style="margin-top:-6px">ใส่ ${d.pre&&d.auto?'ก่อน admit':esc(dm(d.start))}${d.end?' · ถอด '+esc(dm(d.end)):' · ยังอยู่'} · ${devDays(d,d.end||refD(p))} วัน</div>
+  <div class="sec">วันที่เลือก: ${esc(th(D,{weekday:'short',day:'numeric',month:'short'}))} (D${diff(p.admit,D)+1})</div>
+  <div class="menu">
+   <button type="button" class="add a" data-dm="rm">ถอดวันนี้<small>สิ้นสุดวันที่ ${esc(dm(D))}</small></button>
+   <button type="button" class="add u" data-dm="chg">เปลี่ยนสายใหม่<small>ถอดเส้นเดิม ใส่เส้นใหม่ ${esc(dm(D))}</small></button>
+   <button type="button" class="add c" data-dm="ed">แก้ไขรายละเอียด<small>ชนิด ตำแหน่ง วันที่ใส่/ถอด</small></button>
+   ${d.end?`<button type="button" class="add c" data-dm="cont">ยังไม่ถอด<small>ลบวันที่ถอด</small></button>`:''}
+  </div>`,null,'<button type="button" class="btn danger" id="delD2">ลบ</button>');
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-dm]');if(!b)return;const m=b.dataset.dm;
+    if(m==='rm'){if(pd(D)<pd(d.start)){toast('วันที่เลือกอยู่ก่อนวันใส่');return}d.end=D;close();save();toast('ถอด '+devName(d)+' '+dm(D))}
+    else if(m==='chg'){if(pd(D)<pd(d.start)){toast('วันที่เลือกอยู่ก่อนวันใส่');return}d.end=D;p.dev.push({id:uid(),t:d.t,name:d.name,site:d.site,start:D,end:'',pre:0,note:''});close();save();toast('เปลี่ยน '+devName(d)+' ใหม่ '+dm(D))}
+    else if(m==='cont'){d.end='';close();save()}
+    else if(m==='ed')devForm(d)});
+  f.querySelector('#delD2').onclick=()=>ask('ลบรายการนี้?',()=>{p.dev=p.dev.filter(y=>y!==d);if(d.auto&&p.bg.devL)p.bg.devL=p.bg.devL.filter(t=>t!==d.t);save()});
+}
+
+function devForm(d0,D){const p=cur;const x=d0||{t:'',name:'',site:'',start:D,end:'',pre:0,note:''};const pre0=x.pre||pd(x.start)<pd(p.admit);
+  const f=modal(d0?'แก้ไขสาย / อุปกรณ์':'ใส่สาย / อุปกรณ์',`<div class="f" style="font-size:14px;font-weight:600">ชนิด${chips('t',DEV.map(d=>[d[0],d[2]]),x.t,'r')}</div>
+  ${fld('name','ชื่ออุปกรณ์',x.name,'autocomplete="off"')}
+  ${fld('site','ตำแหน่ง / ขนาด <span class="u">เช่น Rt IJ, Lt femoral, 16 Fr</span>',x.site,'autocomplete="off"')}
+  <label class="chip" style="justify-self:start"><input type="checkbox" name="pre" value="1"${pre0?' checked':''}><span>on มาก่อน admit</span></label>
+  <div class="grid">${dateF('start','วันที่ใส่ <span class="u">on มาก่อน: เว้นว่างได้ถ้าไม่ทราบ</span>',x.pre&&x.auto?'':x.start)}${dateF('end','วันที่ถอด <span class="u">ว่าง = ยังอยู่</span>',x.end)}</div>
+  ${d0&&!d0.end?`<button type="button" class="btn em sm" id="rmToday" style="justify-self:start">ถอดวันนี้ (${esc(dm(today()))})</button>`:''}
+  ${fld('note','หมายเหตุ',x.note,'autocomplete="off"')}`,
+  (fd,f)=>{const t=fd.get('t');if(!t){toast('เลือกชนิดก่อน');return false}const pre=!!fd.get('pre');let st=fd.get('start');let auto=0;
+    if(!okDate(st)){if(pre){st=p.admit;auto=1}else st=x.start||D}
+    const en=okDate(fd.get('end'))?fd.get('end'):'';if(en&&pd(en)<pd(st)){toast('วันที่ถอดก่อนวันที่ใส่');return bad(f,'end')}
+    const o={t,name:t==='Other'?(fd.get('name')||'').trim():'',site:(fd.get('site')||'').trim(),start:st,end:en,pre:(pre&&pd(st)<=pd(p.admit))||pd(st)<pd(p.admit)?1:0,auto,note:(fd.get('note')||'').trim()};
+    if(d0)Object.assign(d0,o);else p.dev.push(Object.assign({id:uid()},o))},
+  d0?'<button type="button" class="btn danger" id="delD">ลบ</button>':'');
+  const preI=f.querySelector('input[name=pre]'),stI=f.querySelector('#start');
+  preI.addEventListener('change',()=>{if(preI.checked&&okDate(stI.value)&&pd(stI.value)>=pd(p.admit))stI.value=''});
+  stI.addEventListener('change',()=>{if(okDate(stI.value))preI.checked=pd(stI.value)<pd(p.admit)});
+  const nm=f.querySelector('#name').closest('label');const syn=()=>{nm.hidden=(f.querySelector('input[name=t]:checked')||{}).value!=='Other'};f.querySelectorAll('input[name=t]').forEach(i=>i.addEventListener('change',syn));syn();
+  if(d0){f.querySelector('#delD').onclick=()=>ask('ลบรายการนี้?',()=>{p.dev=p.dev.filter(y=>y!==d0);if(d0.auto&&p.bg.devL)p.bg.devL=p.bg.devL.filter(t=>t!==d0.t);save()});
+    const rt=f.querySelector('#rmToday');if(rt)rt.onclick=()=>{f.querySelector('#end').value=today();f.requestSubmit()}}
+}
+
+function supForm(x0,k,D){const p=cur;k=x0?x0.k:k;const x=x0||{k,date:D,m:'',note:''};
+  const pre=k0=>{const o=supAt(p,k0,x.date);return o&&o!==x0?supName(k0,o.m)+' ตั้งแต่ '+dm(o.date):'—'};
+  const f=modal(x0?'แก้ไข · '+SUPK[k][0]:'เปลี่ยนตั้งแต่ '+dm(x.date)+' (D'+(diff(p.admit,x.date)+1)+')',`<div class="f" style="font-size:14px;font-weight:600">หัวข้อ${chips('k',[['o2','การหายใจ / O₂'],['rrt','RRT / ล้างไต']],k,'')}</div>
+  ${dateF('date','วันที่เริ่ม / เปลี่ยน',x.date)}
+  <div class="f" style="font-size:14px;font-weight:600" data-kk="o2">การหายใจ <span class="u">ก่อนหน้า: ${esc(pre('o2'))} · ถ้าเดิมใส่ท่อ แล้วเลือกอย่างอื่น = ถอดท่อ</span>${chips('m_o2',O2M,k==='o2'?x.m:'','r')}</div>
+  <div class="f" style="font-size:14px;font-weight:600" data-kk="rrt">RRT <span class="u">ก่อนหน้า: ${esc(pre('rrt'))}</span>${chips('m_rrt',RRTM,k==='rrt'?x.m:'','r')}</div>
+  ${fld('note','หมายเหตุ',x.note,'autocomplete="off" placeholder="เช่น FiO₂ 0.5, 40 L/min, UF 2 L"')}
+  ${!x0&&supAt(p,k,x.date)?`<button type="button" class="btn ghost sm" id="edPrev" style="justify-self:start">แก้รายการเดิมแทน (${esc(supName(k,supAt(p,k,x.date).m))} ตั้งแต่ ${esc(dm(supAt(p,k,x.date).date))})</button>`:''}`,
+  (fd,f)=>{const kk=fd.get('k')||k,m=fd.get('m_'+kk);if(!m){toast('เลือก'+(kk==='o2'?'การหายใจ':'RRT')+'ก่อน');return false}
+    const date=okDate(fd.get('date'))?fd.get('date'):x.date;
+    p.sup=p.sup.filter(y=>y===x0||!(y.k===kk&&y.date===date));
+    const o={id:x0?x0.id:uid(),k:kk,date,m,note:(fd.get('note')||'').trim()};
+    if(x0)Object.assign(x0,o);else p.sup.push(o)},
+  x0?'<button type="button" class="btn danger" id="delS">ลบ</button>':'');
+  const sync=()=>{const kk=(f.querySelector('input[name=k]:checked')||{}).value||k;f.querySelectorAll('[data-kk]').forEach(el=>el.hidden=el.dataset.kk!==kk)};
+  f.querySelectorAll('input[name=k]').forEach(i=>i.addEventListener('change',sync));sync();
+  const ep=f.querySelector('#edPrev');if(ep)ep.onclick=()=>supForm(supAt(p,k,x.date));
+  if(x0)f.querySelector('#delS').onclick=()=>ask('ลบรายการนี้?',()=>{p.sup=p.sup.filter(y=>y!==x0);save()});
+}
+
+function dayForm(i,focus){const p=cur,n=nDays(p),D=dayOf(p,i),d=p.days[D]||{};
+  const prevPE=()=>{for(let j=i-1;j>=0;j--){const o=p.days[dayOf(p,j)];if(o&&PE.some(([k])=>o[k]))return o}return null};
+  const head=`<div class="nav"><h3 style="margin:0;flex:1">D${i+1} · ${esc(th(D,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</h3><button type="button" class="btn ghost sm" id="pv" ${i?'':'disabled'} aria-label="วันก่อน">‹</button><button type="button" class="btn ghost sm" id="nx" ${i<n-1?'':'disabled'} aria-label="วันถัดไป">›</button></div>
+  <div class="mut" style="font-size:13px">${esc(p.abx.filter(a=>pd(a.start)<=pd(D)&&pd(D)<=pd(dayOf(p,aEnd(p,a)))).map(a=>a.drug+' '+regTxt(a,regAt(a,D))+' (D'+(diff(a.start,D)+1)+')').join(' · ')||'ไม่มียาฆ่าเชื้อวันนี้')}</div>`;
+  const f=modal('D'+(i+1),`<fieldset class="fs"><legend>ไข้ / อาการ</legend><div class="grid">${fld('t','ไข้ Tmax <span class="u">°C</span>',d.t,'inputmode="decimal" autocomplete="off"')}</div><div class="f" style="font-size:14px;font-weight:600">เหตุการณ์สำคัญวันนี้ <span class="u">แตะได้หลายอัน</span>${chips('ev',EVT.map(x=>[x,x]),d.ev||[],'r','checkbox')}</div>${area('sx','Clinical symptom',d.sx)}</fieldset>
+  <fieldset class="fs"><legend>ไต</legend><div class="grid">${fld('scr','SCr <span class="u">mg/dL</span>',d.scr,'inputmode="decimal" autocomplete="off"')}${fld('egfr','eGFR <span class="u">mL/min/1.73m²</span>',d.egfr,'inputmode="decimal" autocomplete="off"')}</div><div class="live" id="lvC"></div></fieldset>
+  <fieldset class="fs"><legend>CBC</legend><div class="grid">${fld('wbc','WBC <span class="u">×10³/µL</span>',d.wbc,'inputmode="decimal" autocomplete="off"')}${fld('pmn','%Neutrophil',d.pmn,'inputmode="decimal" autocomplete="off"')}${fld('anc','ANC <span class="u">cells/µL</span>',d.anc,'inputmode="decimal" autocomplete="off"')}</div></fieldset>
+  <fieldset class="fs"><legend>Lactate</legend><div class="grid">${fld('lac','Lactate <span class="u">mmol/L</span>',d.lac,'inputmode="decimal" autocomplete="off"')}<div class="nv">ปกติ &lt; 2 mmol/L<br>≥ 4 = severe</div></div></fieldset>
+  <fieldset class="fs" id="uaF"><legend>UA</legend>
+   ${UA.map(([k,l,u,nv])=>`<div class="uar"><label class="f"><span>${l} <span class="u">${u}</span></span><input id="${k}" name="${k}" value="${esc(d[k]||'')}" inputmode="text" autocomplete="off" placeholder="เช่น 10-20"></label><div class="nv">ปกติ ${nv}</div></div>`).join('')}
+   ${UAC.map(([k,l,o,nv])=>`<div class="uar"><div class="f" style="font-size:14px;font-weight:600">${l}${chips(k,o.map(x=>[x,x==='pos'?'positive':x==='neg'?'negative':x]),d[k]||'','r tog')}</div><div class="nv">ปกติ ${nv}</div></div>`).join('')}
+   ${fld('ua','UA อื่นๆ',d.ua,'autocomplete="off" placeholder="เช่น RBC, protein, sugar, sp.gr"')}</fieldset>
+  <fieldset class="fs"><legend>Gram stain <button type="button" class="btn ghost sm" id="addGs">+ เพิ่ม</button></legend><div class="lst" id="gsL"></div>${d.gs?area('gs','Gram stain (ข้อมูลเดิม)',d.gs):''}</fieldset>
+  <fieldset class="fs"><legend>ตรวจอื่นๆ</legend>${area('cxr','CXR',d.cxr,'placeholder="เช่น RLL infiltration"')}${area('lab','Lab อื่นๆ',d.lab,'placeholder="CRP, PCT, LFT, drug level…"')}</fieldset>
+  <fieldset class="fs"><legend>Physical exam <button type="button" class="btn ghost sm" id="cpPE" ${prevPE()?'':'disabled'}>คัดลอกจากวันก่อน</button></legend>${PE.map(([k,l])=>`<div class="pe"><b>${l}</b><textarea id="${k}" name="${k}" aria-label="${l}">${esc(d[k]||'')}</textarea><button type="button" class="btn ghost sm" data-wnl="${k}">ปกติ</button></div>`).join('')}</fieldset>
+  <fieldset class="fs"><legend>อื่นๆ</legend>${area('note','Note / plan',d.note)}</fieldset>`,
+  ()=>collect(),'',{side:1,head,focus,saveTxt:'บันทึก'});
+  function collect(){const fd=new FormData(f);const o={};for(const k of DAYK){const v=(fd.get(k)||'').trim();if(v)o[k]=v}
+    const g=[...f.querySelectorAll('#gsL .lrow')].map(r=>{const q=n=>(r.querySelector(`input[name^=${n}]:checked`)||{}).value||'';const src=q('gq');return{src,srcx:src==='Other'?r.querySelector('[name=gs_x]').value.trim():'',res:q('gr'),m:[...r.querySelectorAll('input[name^=gm]:checked')].map(i=>i.value)}}).filter(g=>g.src||g.res||g.m.length);
+    if(g.length)o.gsL=g;const ev=fd.getAll('ev');if(ev.length)o.ev=ev;if(Object.keys(o).length)p.days[D]=o;else delete p.days[D]}
+  const sv=()=>{collect();put(p)};
+  const gsRow=g=>{const k=uid();return `<div class="lrow gsr"><div class="mini full"><span>สิ่งส่งตรวจ</span>${chips('gq'+k,GSRC,g.src||'','r tog')}<input name="gs_x" placeholder="ระบุสิ่งส่งตรวจ" value="${esc(g.srcx||'')}" autocomplete="off"${g.src==='Other'?'':' hidden'}></div><div class="mini full"><span>ผล</span>${chips('gr'+k,[['pos','+ พบเชื้อ'],['neg','− ไม่พบเชื้อ']],g.res||'','r tog')}</div><div class="mini full gm"${g.res==='neg'?' hidden':''}><span>รูปร่าง <span style="font-weight:400">เลือกได้หลายอัน</span></span>${chips('gm'+k,GMOR.map(x=>[x,x]),g.m||[],'r','checkbox')}</div><button type="button" class="xb" data-rm aria-label="ลบ">×</button></div>`};
+  const gl=f.querySelector('#gsL');gl.innerHTML=(d.gsL||[]).map(gsRow).join('');
+  f.querySelector('#addGs').onclick=()=>{gl.insertAdjacentHTML('beforeend',gsRow({}));hints(f)};
+  gl.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)b.closest('.lrow').remove()});
+  f.addEventListener('change',e=>{const t=e.target,r=t.closest('.gsr');if(!r)return;if(t.name.startsWith('gq')){const x=r.querySelector('[name=gs_x]');x.hidden=!(t.checked&&t.value==='Other');if(!x.hidden)x.focus();hints(f)}if(t.name.startsWith('gr'))r.querySelector('.gm').hidden=t.checked&&t.value==='neg'});
+  if(focus==='gsL'&&!gl.children.length)gl.insertAdjacentHTML('beforeend',gsRow({}));
+  const upd=()=>{const s=f.querySelector('#scr').value,c=crcl(p,s);f.querySelector('#lvC').textContent=c!=null?`CrCl (Cockcroft-Gault) ≈ ${c} mL/min`:(s?'ใส่เพศ อายุ น้ำหนักในข้อมูลผู้ป่วยเพื่อคำนวณ CrCl':'CrCl คำนวณเมื่อใส่ SCr')};
+  f.addEventListener('input',upd);upd();
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-wnl]');if(b){const t=f.querySelector('#'+b.dataset.wnl);t.value=t.value?t.value:'ปกติ'}});
+  f.querySelector('#cpPE').onclick=()=>{const o=prevPE();if(o)PE.forEach(([k])=>{f.querySelector('#'+k).value=o[k]||''})};
+  ov.querySelector('#pv').onclick=()=>{sv();render();dayForm(i-1)};
+  ov.querySelector('#nx').onclick=()=>{sv();render();dayForm(i+1)};
+}
+
+function culForm(c0,D,send){const c=c0||{date:D,src:'H/C',res:'pend',flags:[],sus:[]};
+  const srow=s=>`<div class="srow"><input name="sd" class="susp" placeholder="ค้นชื่อยา" value="${esc(s[0])}" autocomplete="off" aria-label="ชื่อยา">${chips('sr'+uid(),[['S','S'],['I','I'],['R','R']],s[1]||'','sir tog')}<button type="button" class="xb" data-rm aria-label="ลบแถว">×</button></div>`;
+  const f=modal(send?'ส่งเพาะเชื้อ · '+dm(D):(c0?'แก้ไข':'เพิ่ม')+'ผลเพาะเชื้อ',`<div class="grid">${dateF('date','วันที่ส่งเก็บ',c.date)}${dateF('rep','วันที่รายงานผล',c.rep,0)}</div>
+  <div class="f" style="font-size:14px;font-weight:600">แหล่งที่ส่งตรวจ${chips('src',SRC.map(s=>[s[0],s[0]==='Other'?'อื่นๆ':s[0]==='H/C'?'H/C (blood)':s[0]]),c.src,'r')}</div>
+  ${fld('spec','รายละเอียดสิ่งส่งตรวจ <span class="u">เช่น x2, peripheral + line, จาก Foley</span>',c.spec,'autocomplete="off"')}
+  <div class="f" style="font-size:14px;font-weight:600">ผล${chips('res',RES,c.res,'r')}</div>
+  ${fld('org','เชื้อที่พบ',c.org,'class="org" placeholder="พิมพ์ชื่อเต็มหรือชื่อย่อ เช่น kp, mrsa, ecoli" autocomplete="off"')}
+  <div class="f" style="font-size:14px;font-weight:600">ลักษณะดื้อยา${chips('flags',FLAGS.map(x=>[x,x]),c.flags,'r','checkbox')}</div>
+  <div class="f" style="font-size:14px;font-weight:600">ความไวต่อยา (susceptibility) <span class="u">แตะ S / I / R · แถวที่ไม่ได้แตะจะไม่ถูกบันทึก</span><button type="button" class="btn ghost sm" id="panel" hidden style="justify-self:start"></button><div class="susf" id="susf">${c.sus.map(srow).join('')}</div><button type="button" class="btn ghost sm" id="addS" style="justify-self:start">+ เพิ่มยา</button><div id="interp" class="interp"></div></div>
+  ${area('note','หมายเหตุ (gram stain ของสิ่งส่งตรวจ, colony count…)',c.note)}`,
+  (fd,f)=>{if(!okDate(fd.get('date')))f.querySelector('#date').value=c.date||D;const sus=[...f.querySelectorAll('.srow')].map(r=>[r.querySelector('[name=sd]').value.trim(),(r.querySelector('input[type=radio]:checked')||{}).value||'']).filter(s=>s[0]&&s[1]);
+    const o={id:c.id||uid(),date:f.querySelector('#date').value,rep:fd.get('rep')||'',src:fd.get('src')||'Other',spec:fd.get('spec').trim(),res:fd.get('res')||'pend',org:fd.get('org').trim(),flags:fd.getAll('flags'),sus,note:fd.get('note').trim()};
+    if(o.res!=='pend'&&!o.rep&&(!c0||c0.res==='pend'))o.rep=today();if(c0)Object.assign(c0,o);else cur.cul.push(o)},
+  c0?'<button type="button" class="btn danger" id="delC">ลบ</button>':'');
+  const sus=f.querySelector('#susf');f.querySelector('#addS').onclick=()=>{sus.insertAdjacentHTML('beforeend',srow(['','']));sus.lastElementChild.querySelector('input').focus()};
+  sus.addEventListener('click',e=>{if(e.target.closest('[data-rm]'))e.target.closest('.srow').remove()});
+  if(!c.sus.length)sus.insertAdjacentHTML('beforeend',srow(['','']));
+  const pb=f.querySelector('#panel'),oi=f.querySelector('#org');
+  const fillPanel=pn=>{const have=new Set([...sus.querySelectorAll('[name=sd]')].map(i=>nz(i.value)).filter(Boolean));[...sus.querySelectorAll('.srow')].forEach(r=>{if(!r.querySelector('[name=sd]').value.trim())r.remove()});pn[2].forEach(d=>{if(!have.has(nz(d)))sus.insertAdjacentHTML('beforeend',srow([d,'']))});hints(f)};
+  const syncP=auto=>{const pn=panelFor(oi.value);pb.hidden=!pn;if(!pn)return;pb.textContent='+ ใส่ชุดยา '+pn[1]+' ('+pn[2].length+' ตัว)';pb.onclick=()=>fillPanel(pn);
+    if(auto&&![...sus.querySelectorAll('[name=sd]')].some(i=>i.value.trim()))fillPanel(pn)};
+  oi.addEventListener('input',e=>syncP(!e.isTrusted));syncP(false);
+  const ib=f.querySelector('#interp');
+  const doI=()=>{const sv=[...sus.querySelectorAll('.srow')].map(r=>[r.querySelector('[name=sd]').value.trim(),(r.querySelector('input[type=radio]:checked')||{}).value||'']);const I=interp(oi.value,sv);
+    ib.innerHTML=I.length?`<div class="sec" style="margin:2px 0 4px">แปลผล</div>${I.map(x=>`<div class="pa x${x.l}">${esc(x.t)}</div>`).join('')}<div class="mut" style="font-size:13px">MDR / XDR / PDR ตามเกณฑ์ Magiorakos 2012 นับเฉพาะกลุ่มยาที่ทดสอบ ไม่นับยาที่เชื้อดื้อโดยธรรมชาติ</div>`:'';
+    const want=new Set(I.map(x=>x.fl).filter(Boolean));f.querySelectorAll('input[name=flags]').forEach(cb=>{if(want.has(cb.value)){if(!cb.checked){cb.checked=true;cb.dataset.auto='1'}}else if(cb.dataset.auto){cb.checked=false;delete cb.dataset.auto}})};
+  f.addEventListener('change',doI);f.addEventListener('input',doI);sus.addEventListener('click',()=>setTimeout(doI));doI();
+  if(c0)f.querySelector('#delC').onclick=()=>ask('ลบผลเพาะเชื้อนี้?',()=>{cur.cul=cur.cul.filter(x=>x!==c0);save()});
+}
+
+function crclOn(D){const o=cur.days[D];let s=o&&o.scr;if(!s){const ds=Object.keys(cur.days).filter(d=>cur.days[d].scr&&pd(d)<=pd(D)).sort((a,b)=>pd(b)-pd(a));s=ds[0]&&cur.days[ds[0]].scr}const c=s?crcl(cur,s):null;return c!=null?`CrCl ล่าสุด ณ วันนั้น ≈ ${c} mL/min (SCr ${s})`:''}
+
+function abxForm(a,D){
+  const x=a||{drug:'',route:'IV',start:D,end:'',ind:'',regs:[{from:D,dose:'',freq:''}]};
+  const f=modal(a?'แก้ไขยา '+a.drug:'เริ่มยาฆ่าเชื้อ',`${fld('drug','ชื่อยา <span class="u">ค้นจากบัญชียา รพ. หรือพิมพ์เอง</span>',x.drug,'class="drugp" placeholder="เช่น mero, tazocin, augmentin, flu" autocomplete="off"')}<div id="presets"></div>
+  <div class="grid">${fld('dose','Dose <span class="u">เช่น 1 g, 15 mg/kg</span>',x.regs[0].dose,'autocomplete="off"')}${fld('freq','ความถี่',x.regs[0].freq,'list="dl-freq" autocomplete="off"')}</div>
+  <div class="f" style="font-size:14px;font-weight:600">Route${chips('route',[['IV','IV'],['PO','PO'],['IM','IM'],['Inhaled','Inhaled'],['IT','Intrathecal']],x.route,'g')}</div>
+  <div class="grid">${dateF('start','วันที่เริ่ม',x.start)}${dateF('end','วันที่สิ้นสุด <span class="u">เว้นว่าง = ยังให้อยู่</span>',x.end,0)}</div>
+  <div class="live" id="lvK"></div>
+  ${fld('ind','ข้อบ่งชี้ / เหตุผล',x.ind,'autocomplete="off" placeholder="เช่น empirical CAP, definitive ESBL bacteremia"')}`,
+  (fd,f)=>{const drug=fd.get('drug').trim()||'ไม่ระบุยา';let st=fd.get('start');const en=fd.get('end');if(!okDate(st))st=x.start||D;if(en&&pd(en)<pd(st))return bad(f,'end');
+    const o=a||{id:uid(),regs:[{}]};Object.assign(o,{drug,route:fd.get('route')||'IV',start:st,end:en||'',ind:fd.get('ind').trim()});
+    o.regs[0]=Object.assign({},o.regs[0],{from:st,dose:fd.get('dose').trim(),freq:fd.get('freq').trim()});
+    o.regs=o.regs.filter((r,i)=>i===0||pd(r.from)>pd(st));if(en)o.regs=o.regs.filter((r,i)=>!i||pd(r.from)<=pd(en));if(!a)cur.abx.push(o)});
+  const k=()=>{const v=f.querySelector('#start').value;const t=okDate(v)?crclOn(v):'';const el=f.querySelector('#lvK');el.textContent=t;el.hidden=!t};
+  f.querySelector('#start').addEventListener('input',k);k();
+  const pr=f.querySelector('#presets'),w=num(cur.wt);
+  const mgkg=d=>{const m=d.match(/^([\d.]+) mg\/kg$/);return m&&w?` (≈ ${fmtN(Math.round(+m[1]*w/10)*10)} mg)`:''};
+  const showP=()=>{const rt=(f.querySelector('input[name=route]:checked')||{}).value||'IV';const L=DOSE[f.querySelector('#drug').value.trim()+'|'+rt]||[];
+    pr.innerHTML=L.length?`<div class="sec" style="margin:6px 0">ขนาดที่ใช้บ่อย <span style="font-weight:400">(ผู้ใหญ่ ไตปกติ — ตรวจสอบก่อนใช้)</span></div><div class="chips">${L.map(([d,q])=>`<button type="button" class="btn ghost sm" data-dz="${esc(d+mgkg(d))}" data-fq="${esc(q)}">${esc(d+mgkg(d))} ${esc(q)}</button>`).join('')}</div>`:''};
+  f.addEventListener('input',e=>{if(e.target.id==='drug')showP()});f.addEventListener('change',e=>{if(e.target.name==='route')showP()});showP();
+  pr.addEventListener('click',e=>{const b=e.target.closest('[data-dz]');if(!b)return;f.querySelector('#dose').value=b.dataset.dz;f.querySelector('#freq').value=b.dataset.fq;f.querySelector('#start').focus()});
+}
+
+function abxMenu(a,D0){if(!a)return;const D=D0&&pd(D0)>=pd(a.start)&&(!a.end||pd(D0)<=pd(a.end))?D0:pd(today())>=pd(a.start)?(a.end&&pd(a.end)<pd(today())?a.end:today()):a.start;
+  const f=modal(a.drug,`<div class="mut" style="margin-top:-6px">${esc(a.route)} · เริ่ม ${esc(dm(a.start))} · ${a.end?'หยุด '+esc(dm(a.end))+' · รวม '+(diff(a.start,a.end)+1)+' วัน':'ยังให้อยู่ · วันที่ '+(diff(a.start,today())+1)}${a.ind?' · '+esc(a.ind):''}</div>
+  <div class="sec">ประวัติ dose</div><div style="display:grid;gap:6px">${a.regs.map((r,i)=>`<div class="chg"><span><b>${esc(dm(r.from))}</b> · ${esc(regTxt(a,r))||'—'}</span>${i?`<button type="button" class="xb" data-rmr="${i}" aria-label="ลบการเปลี่ยน dose">×</button>`:'<span class="mut" style="font-size:13px">เริ่มต้น</span>'}</div>`).join('')}</div>
+  <div class="sec">เปลี่ยน dose / ความถี่</div>
+  <div class="grid">${dateF('cd','มีผลตั้งแต่',D)}${fld('cdose','Dose ใหม่',regAt(a,D).dose,'autocomplete="off"')}${fld('cfreq','ความถี่ใหม่',regAt(a,D).freq,'list="dl-freq" autocomplete="off"')}</div>
+  <div class="live" id="lvK"></div>
+  <div><button type="button" class="btn em" id="doChg">บันทึกการเปลี่ยน dose</button></div>
+  <div class="sec">หยุดยา</div>
+  <div class="grid" style="align-items:end">${dateF('sd','วันสุดท้ายที่ให้ยา',a.end||D,0)}<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" id="doStop">หยุดยา</button>${a.end?'<button type="button" class="btn ghost" id="doCont">ให้ต่อ</button>':''}</div></div>`,null,
+  '<button type="button" class="btn ghost" id="doEdit">แก้ไขรายละเอียด</button><button type="button" class="btn danger" id="doDel">ลบยา</button>');
+  const k=()=>{const v=f.querySelector('#cd').value;const t=okDate(v)?crclOn(v):'';const el=f.querySelector('#lvK');el.textContent=t;el.hidden=!t};f.querySelector('#cd').addEventListener('input',k);k();
+  f.querySelector('#doChg').onclick=()=>{const d=f.querySelector('#cd').value;if(!okDate(d)||pd(d)<pd(a.start)||(a.end&&pd(d)>pd(a.end)))return bad(f,'cd');
+    const r={from:d,dose:f.querySelector('#cdose').value.trim(),freq:f.querySelector('#cfreq').value.trim()};
+    if(d===a.start)a.regs[0]=Object.assign(a.regs[0],r);else{a.regs=a.regs.filter(g=>g.from!==d);a.regs.push(r);a.regs.sort((x,y)=>pd(x.from)-pd(y.from))}
+    close();save();toast('เปลี่ยน dose แล้ว')};
+  f.querySelector('#doStop').onclick=()=>{const d=f.querySelector('#sd').value;if(!okDate(d)||pd(d)<pd(a.start))return bad(f,'sd');a.end=d;a.regs=a.regs.filter((g,i)=>!i||pd(g.from)<=pd(d));close();save();toast('หยุดยาแล้ว')};
+  const c=f.querySelector('#doCont');if(c)c.onclick=()=>{a.end='';close();save()};
+  f.querySelector('#doEdit').onclick=()=>abxForm(a,a.start);
+  f.querySelector('#doDel').onclick=()=>ask('ลบ '+a.drug+'?',()=>{cur.abx=cur.abx.filter(x=>x!==a);save()});
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-rmr]');if(b){a.regs.splice(+b.dataset.rmr,1);save();abxMenu(a)}});
+}
+
+function summary(){const p=cur,L=[];const f=d=>th(d,{day:'numeric',month:'short'});const b=bmi(p),dw=dosingWt(p);
+  L.push(`HN ${p.hn}  ${p.name}`,`${[p.sex==='M'?'ชาย':p.sex==='F'?'หญิง':'',p.age&&p.age+' ปี',p.wt&&p.wt+' kg',p.ht&&p.ht+' cm',b&&'BMI '+b.toFixed(1)].filter(Boolean).join(', ')}`,`เตียง ${p.bed||'-'}  Admit ${f(p.admit)} (วันนี้ D${diff(p.admit,today())+1})`);
+  if(p.closed)L.push(`D/C ${f(p.closed.date)} (${diff(p.admit,p.closed.date)} วัน)${p.closed.out?' · '+outName(p.closed.out):''}${p.closed.dx?' · Dx: '+p.closed.dx:''}${p.closed.note?' · '+p.closed.note:''}`);
+  BGV.forEach(([k,l,fn])=>{const v=fn(p);if(!v.length)return;if(k==='adm'||k==='atb'){L.push(l+':');v.forEach(x=>L.push('  - '+x))}else L.push(`${l}: ${v.join(', ')}`)});
+  L.push('','ANTIBIOTICS');[...p.abx].sort((a,b)=>pd(a.start)-pd(b.start)).forEach(a=>{const e=dayOf(p,aEnd(p,a));L.push(`- ${a.drug} ${a.route}: ${f(a.start)} – ${a.end?f(a.end):p.closed?f(p.closed.date):'ปัจจุบัน'} (${diff(a.start,e)+1} วัน)${a.ind?'  ['+a.ind+']':''}`);a.regs.forEach(r=>L.push(`    ${f(r.from)}: ${[r.dose,r.freq].filter(Boolean).join(' ')||'-'}`))});if(!p.abx.length)L.push('- ไม่มี');
+  if(p.home.length){L.push('','ยากลับบ้าน');p.home.forEach(h=>L.push('- '+homeTxt(h)+(h.note?' · '+h.note:'')))}
+  for(const k of ['o2','rrt']){const l=supL(p,k);if(l.length){L.push('',k==='o2'?'การหายใจ / O₂':'RRT');l.forEach(x=>L.push(`- ${f(x.date)} (D${diff(p.admit,x.date)+1}): ${supLbl(p,x)}${x.note?' · '+x.note:''}`))}}
+  if(p.dev.length){L.push('','สาย / อุปกรณ์');[...p.dev].sort((a,b)=>pd(a.start)-pd(b.start)).forEach(d=>L.push(`- ${devName(d)}${d.site?' '+d.site:''}: ใส่ ${d.pre&&d.auto?'ก่อน admit':f(d.start)} – ${d.end?'ถอด '+f(d.end):p.closed?f(p.closed.date):'ยังอยู่'} (${devDays(d,d.end||refD(p))} วัน)${d.note?' · '+d.note:''}`))}
+  if(p.img.length)L.push('','รูปภาพ: '+p.img.length+' รูป ('+[...new Set(p.img.map(x=>dm(x.date)))].join(', ')+')');
+  L.push('','CULTURES');[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).forEach(c=>{L.push(`- ${f(c.date)} ${srcName(c.src)}${c.spec?' '+c.spec:''}: ${c.res==='pos'?(c.org||'Growth'):resName(c.res)}${c.flags.length?' ('+c.flags.join(', ')+')':''}`);const g={S:[],I:[],R:[]};c.sus.forEach(s=>g[s[1]]&&g[s[1]].push(s[0]));if(interpTxt(c))L.push('    แปลผล: '+interpTxt(c));if(c.sus.length)L.push('    '+['S','I','R'].filter(k=>g[k].length).map(k=>k+': '+g[k].join(', ')).join(' | '));if(c.note)L.push('    '+c.note)});if(!p.cul.length)L.push('- ไม่มี');
+  L.push('','รายวัน');Object.keys(p.days).sort((a,b)=>pd(a)-pd(b)).forEach(D=>{const d=p.days[D];const parts=[];
+    if(d.ev&&d.ev.length)parts.push('⚠ '+d.ev.join(', '));if(d.t)parts.push('Tmax '+d.t);if(d.scr||d.egfr){const c=crcl(p,d.scr),g=num(d.egfr)!=null?d.egfr:null;parts.push((d.scr?'SCr '+d.scr:'')+(c!=null?' (CrCl '+c+')':'')+(g!=null?' eGFR '+g:''))}if(d.wbc)parts.push('WBC '+d.wbc+(d.pmn?' N '+d.pmn+'%':'')+(d.anc?' ANC '+d.anc:''));else if(d.anc)parts.push('ANC '+d.anc);if(d.lac)parts.push('Lactate '+d.lac);
+    L.push(`D${diff(p.admit,D)+1} ${f(D)}: ${parts.join(', ')}`);
+    [['Sx',d.sx],['UA',uaTxt(d)],['Gram',gsTxt(d)],['CXR',d.cxr],['Lab',d.lab]].forEach(([l,v])=>{if(v)L.push(`    ${l}: ${v.replace(/\n/g,'; ')}`)});
+    const pe=PE.filter(([k])=>d[k]).map(([k,l])=>l+': '+d[k].replace(/\n/g,'; '));if(pe.length)L.push('    PE: '+pe.join(' | '));
+    if(d.note)L.push('    Note: '+d.note.replace(/\n/g,'; '))});
+  if(bScr(p)||num(p.bg.bGfr)!=null)L.push('','Baseline: '+BGV[0][2](p)[0]);
+  if(dw)L.push('','CrCl: Cockcroft-Gault ใช้ '+dw.n+' '+dw.w.toFixed(1)+' kg');
+  const txt=L.join('\n');
+  const fm=modal('สรุปเคส',`<pre class="sum" id="sumT"></pre>`,null,'<button type="button" class="btn em" id="cp">คัดลอก</button>');
+  fm.querySelector('#sumT').textContent=txt;
+  fm.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('คัดลอกแล้ว')}catch(e){const r=document.createRange();r.selectNodeContents(fm.querySelector('#sumT'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('เลือกข้อความแล้ว กด Ctrl/⌘+C')}};
+}
+
+pts=lsLoad();if(!pts.length)pts=[demo()];
+addEventListener('hashchange',()=>route());
+route();
+initDb();
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
