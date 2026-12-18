@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>ID case review</title>
-<meta name="claude:search" content="A ward flowsheet for reviewing infectious disease cases. Enter a patient's HN, bed, admit date, sex, age, weight, height, underlying diseases from a pick list, past infections by date, source and organism, past admissions and past antibiotic courses with day counts, and a day-by-day grid runs from admission to today. Tap any cell to record fever, symptoms, creatinine, CBC, lactate, urinalysis with normal ranges, Gram stain by specimen and morphology, chest X-ray and physical exam by system; creatinine clearance and ANC are calculated automatically. Antibiotic courses show as bars with dose changes, discharge antibiotics calculate days from tablets, cases can be closed and readmitted by HN with history carried over, cultures by specimen source with susceptibilities, and photos such as Gram stains or wounds can be attached to a day.">
+<meta name="claude:search" content="A ward flowsheet for reviewing infectious disease cases. Enter a patient's HN, bed, admit date, sex, age, weight, height, underlying diseases from a pick list, past infections by date, source and organism, past admissions and past antibiotic courses with day counts, and a day-by-day grid runs from admission to today. Tap any cell to record fever, symptoms, creatinine, CBC, lactate, urinalysis with normal ranges, Gram stain by specimen and morphology, chest X-ray and physical exam by system; creatinine clearance and ANC are calculated automatically. Antibiotic courses show as bars with dose changes, discharge antibiotics calculate days from tablets, cases can be closed and readmitted by HN with history carried over, cultures by specimen source with susceptibilities, photos such as Gram stains or wounds can be attached to a day, and lab values and notes can be typed straight into the grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
 <style>
@@ -270,6 +270,10 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* iPad polish */
+.tlw{position:relative}
+.ied{position:absolute;z-index:4;margin:0;border:2px solid var(--em);border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;padding:6px 8px;text-align:center;box-shadow:0 4px 14px rgb(0 0 0/.18);min-height:36px}
+textarea.ied{text-align:left;font-weight:400;font-size:15px;line-height:1.35;height:auto;min-height:84px;resize:none}
+.ied:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--em) 25%,transparent),0 4px 14px rgb(0 0 0/.18)}
 .pfx{min-height:42px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
 .pfx.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 html{-webkit-text-size-adjust:100%}
@@ -419,6 +423,39 @@ const ROWS=[
  {g:'อื่นๆ'},
  {k:'note',l:'Note / plan',tx:1}
 ];
+const INL=new Set(ROWS.filter(r=>r.k&&!r.calc&&!r.show&&(r.num||r.tx)).map(r=>r.k));
+/* in-table editing: one floating input over the tapped cell; Enter or Tab saves and moves to the next day, arrows (hardware keyboard) move between rows */
+let ed=null;
+function inlineEd(cell){const w=document.getElementById('tlw');if(!w||!cur)return;
+  if(ed){const o=ed.el;ed=null;o.remove()}
+  const k=cell.dataset.cell,i=+cell.dataset.i,r=ROWS.find(x=>x.k===k),D=dayOf(cur,i),tx=!!r.tx;
+  const lw=(w.querySelector('.corner')||{}).offsetWidth||0,hh=(w.querySelector('.dh')||{}).offsetHeight||0;
+  if(cell.offsetLeft-lw<w.scrollLeft)w.scrollLeft=cell.offsetLeft-lw;
+  else if(cell.offsetLeft+cell.offsetWidth>w.scrollLeft+w.clientWidth)w.scrollLeft=cell.offsetLeft+cell.offsetWidth-w.clientWidth;
+  if(cell.offsetTop-hh<w.scrollTop)w.scrollTop=cell.offsetTop-hh;
+  else if(cell.offsetTop+cell.offsetHeight>w.scrollTop+w.clientHeight)w.scrollTop=cell.offsetTop+cell.offsetHeight-w.clientHeight;
+  const el=document.createElement(tx?'textarea':'input');el.id='ied';el.className='ied'+(tx?' tx':'');
+  if(!tx)el.inputMode='decimal';el.enterKeyHint='next';el.autocomplete='off';el.setAttribute('autocorrect','off');
+  el.value=(cur.days[D]||{})[k]||'';el.setAttribute('aria-label',r.l+' D'+(i+1));el.placeholder=r.u||r.l;
+  const wd=tx?Math.max(cell.offsetWidth,280):Math.max(cell.offsetWidth,96);
+  el.style.left=Math.max(lw+w.scrollLeft,Math.min(cell.offsetLeft,w.scrollLeft+w.clientWidth-wd))+'px';el.style.top=cell.offsetTop+'px';el.style.width=wd+'px';el.style.minHeight=(tx?Math.max(84,cell.offsetHeight):cell.offsetHeight)+'px';
+  w.appendChild(el);el.focus({preventScroll:true});const rc=el.getBoundingClientRect();if(rc.bottom>innerHeight-8||rc.top<60)el.scrollIntoView({block:'nearest'});try{el.select()}catch(e){}
+  const me={el,k,i,D,cell,r};ed=me;
+  const commit=()=>{const v=el.value.trim(),o=cur.days[D]||(cur.days[D]={});if((o[k]||'')===v)return;if(v)o[k]=v;else delete o[k];put(cur);
+    cell.textContent=v;cell.title=v;cell.classList.remove('hi','hi2','mid');const x=num(v);if(v&&r.f&&x!=null){const c=r.f(x);if(c)cell.classList.add(c)}if(k==='scr'&&v){const c=akiCls(cur,x);if(c)cell.classList.add(c)}me.changed=1};
+  const go=nx=>{commit();if(nx){me.done=1;inlineEd(nx)}else close()};
+  const close=()=>{if(ed===me)ed=null;el.remove();render()};
+  const cellAt=(kk,ii)=>w.querySelector(`.c[data-cell="${kk}"][data-i="${ii}"]:not(.calc):not([data-sh])`);
+  const rowStep=dir=>{const ks=[...w.querySelectorAll(`.c[data-i="${i}"]:not(.calc):not([data-sh])`)].map(c=>c.dataset.cell).filter(x=>INL.has(x));const j=ks.indexOf(k)+dir;return j>=0&&j<ks.length?cellAt(ks[j],i):null};
+  el.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!(tx&&e.shiftKey)){e.preventDefault();go(cellAt(k,i+1))}
+    else if(e.key==='Tab'){e.preventDefault();go(cellAt(k,i+(e.shiftKey?-1:1)))}
+    else if(e.key==='Escape'){e.preventDefault();me.done=1;if(ed===me)ed=null;el.remove()}
+    else if(!tx&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();go(rowStep(e.key==='ArrowDown'?1:-1))}
+    else if(!tx&&e.key==='ArrowRight'&&el.selectionStart===el.value.length){e.preventDefault();go(cellAt(k,i+1))}
+    else if(!tx&&e.key==='ArrowLeft'&&el.selectionStart===0&&el.selectionEnd===0){e.preventDefault();go(cellAt(k,i-1))}});
+  el.addEventListener('blur',()=>setTimeout(()=>{if(me.done||ed!==me)return;commit();close()},0));
+}
 const $=s=>document.querySelector(s);
 const app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -736,7 +773,7 @@ function renderList(){
 }
 
 function renderPt(){
-  const _w=$('#tlw'),_sx=_w&&!firstScroll?_w.scrollLeft:null,_sy=scrollY;
+  const _w=$('#tlw'),_sx=_w&&!firstScroll?_w.scrollLeft:null,_st=_w?_w.scrollTop:0,_sy=scrollY;
   const p=cur,n=nDays(p),tdi=diff(p.admit,today());
   const isT=i=>i===tdi?' tdy':'';
   const span=`grid-column:2/span ${n}`;
@@ -781,7 +818,7 @@ function renderPt(){
     h+=`<div class="lab${r.calc?' calc':''}">${esc(r.l)}${data?'':unpin(r.k)}${r.u||bl?`<small>${esc([bl,r.u].filter(Boolean).join(' · '))}</small>`:''}</div>`;
     for(let i=0;i<n;i++){const d=p.days[dayOf(p,i)]||{};
       if(r.calc){const rr=rrtAt(p,dayOf(p,i));if(rr){h+=`<button class="c calc${isT(i)} mid" data-cell="scr" data-i="${i}" title="on ${esc(rr)} — CrCl/eGFR ใช้ประเมินไม่ได้">${esc(rr)}</button>`;continue}const v=r.calc(p,d);const man=r.k==='egfr'&&num(d.egfr)!=null;h+=`<button class="c calc${isT(i)}${v!=null&&r.f?' '+r.f(v):''}${man?' man':''}" data-cell="${r.k==='egfr'?'egfr':'scr'}" data-i="${i}" title="${man?'eGFR จาก lab':'คำนวณอัตโนมัติ'}">${v==null?'':fmtN(v)}</button>`;continue}
-      if(r.show){const[v,c]=r.show(d);h+=`<button class="c tx${isT(i)}${v&&c?' '+c:''}" data-cell="${r.fo}" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`;continue}
+      if(r.show){const[v,c]=r.show(d);h+=`<button class="c tx${isT(i)}${v&&c?' '+c:''}" data-cell="${r.fo}" data-sh="1" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`;continue}
       const v=d[r.k]||'';const x=num(v);
       h+=`<button class="c${r.tx?' tx':' v'}${isT(i)}${v&&r.f&&x!=null?' '+r.f(x):''}${r.k==='scr'&&v?' '+akiCls(p,x):''}" data-cell="${r.k}" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`}
   }
@@ -810,14 +847,14 @@ function renderPt(){
   ${(()=>{const hk=hidden.map(x=>x[0]);const C=[['o2','การหายใจ / O₂'],['rrt','RRT'],['dev','สาย / อุปกรณ์'],['img','รูปภาพ'],['t,ev,sx','ไข้ / อาการ'],['scr,egfr','SCr / CrCl / eGFR'],['wbc,pmn,anc','CBC'],['lac','Lactate'],['ua','UA'],['gs','Gram stain'],['cxr','CXR'],['lab','Lab อื่นๆ'],['PE','PE'],['note','Note / plan']].map(([ks,l])=>[ks==='PE'?['PE']:ks.split(',').filter(k=>hk.includes(k)),l]).filter(c=>c[0].length&&(c[0][0]!=='PE'||PE.some(x=>hk.includes(x[0]))));
    const peH=PE.filter(x=>hk.includes(x[0]));
    return C.length?`<div class="addrow"><span>+ เพิ่มแถว</span>${C.map(([ks,l])=>ks[0]==='PE'?(peOpen?`<span class="pegrp"><button data-peopen="1" class="on">PE ▾</button>${peH.map(([k,lb])=>`<button data-pin="${k}">${esc(lb)}</button>`).join('')}</span>`:`<button data-peopen="1">PE ▸</button>`):`<button data-pin="${esc(ks.join(','))}">${esc(l)}</button>`).join('')}</div>`:''})()}
-  <p class="hint">แตะหัววันเพื่อเลือกว่าจะกรอกอะไร · แตะช่องว่างในแถวเพื่อเพิ่ม · แตะวันใดบนแถบ เพื่อเปลี่ยน / หยุด / ถอด ตั้งแต่วันนั้น</p>
+  <p class="hint">แตะช่องค่าแล็บ / ไข้ / ข้อความ เพื่อพิมพ์ในตารางได้เลย กด Enter ไปวันถัดไป · แตะหัววันเพื่อกรอกแบบฟอร์มเต็ม · แตะช่องว่างในแถวเพื่อเพิ่ม · แตะวันใดบนแถบ เพื่อเปลี่ยน / หยุด / ถอด ตั้งแต่วันนั้น</p>
   <div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}
   <h2 style="margin-top:22px">ยากลับบ้าน</h2>${p.home.map(h=>`<button class="ent" data-home="${esc(h.id)}"><div class="x"><div class="t">${esc(h.drug||'ไม่ระบุยา')} ${esc(h.str||'')}</div><div class="k">${esc(homeTxt(h).split(' · ').slice(h.str?2:1).join(' · '))}${h.note?' · '+esc(h.note):''}</div></div></button>`).join('')}<button class="btn ghost" data-addhome="1">+ เพิ่มยากลับบ้าน</button></div>
   <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div>
   <div class="acts bot"><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
   fitCols();
   const w=$('#tlw');
-  if(_sx!=null){w.scrollLeft=_sx;scrollTo(0,_sy)}
+  if(_sx!=null){w.scrollLeft=_sx;w.scrollTop=_st;scrollTo(0,_sy)}
   if(firstScroll){firstScroll=false;const cw=w.querySelector('.dh').offsetWidth,lw=w.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
   $('#back').onclick=()=>{location.hash=''};
   $('#sum').onclick=summary;
@@ -841,7 +878,7 @@ app.addEventListener('click',e=>{
   if(d.sup){const x=cur.sup.find(y=>y.id===d.sup);if(!x)return;if(tD&&tD!==x.date&&pd(tD)>pd(x.date))supForm(null,x.k,tD);else supForm(x);return}
   if(d.dev){const x=cur.dev.find(y=>y.id===d.dev);if(x)devMenu(x,tD||today());return}
   if(d.adddev){devForm(null,today());return}
-  if(d.cell){dayForm(+d.i,d.cell);return}
+  if(d.cell){if(INL.has(d.cell)&&!t.classList.contains('calc')&&!d.sh){inlineEd(t);return}dayForm(+d.i,d.cell);return}
   if(d.bg){ptForm(cur,null,d.bg==='1'?'':d.bg);return}
   if(d.imgday){imgView(d.imgday);return}
   if(d.peopen){peOpen=!peOpen;render();return}
