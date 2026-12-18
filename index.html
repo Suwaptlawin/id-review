@@ -270,6 +270,15 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* iPad polish */
+.ptl{border-top:1px solid var(--line);padding:12px 12px 14px;display:grid;gap:10px;justify-items:start}
+.ptl>.tlbox{width:100%}
+.tlbox.ro .tlhd{top:var(--toph,60px)}
+.tlbox.ro button,.tlbox.ro .trk{cursor:default}
+.tlbox.ro .emp,.tlbox.ro .unpin,.tlbox.ro .gh i{display:none}
+.tlbox.ro .dh.tdy{background:var(--bg);color:var(--mut)}
+.tlbox.ro .dh.tdy b{color:var(--ink)}
+details.ptx{width:100%;border:1px solid var(--line);border-radius:12px}
+details.ptx>summary{padding:10px 14px;cursor:pointer;font-weight:600;font-size:14px;color:var(--mut)}
 .prevs{margin-top:28px}
 .prevs h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 details.prv{margin-bottom:10px}
@@ -811,9 +820,7 @@ function renderList(){
   $('#q').oninput=e=>{app.dataset.q=e.target.value;const pos=e.target.selectionStart;renderList();const q2=$('#q');q2.focus();q2.setSelectionRange(pos,pos)};
 }
 
-function renderPt(){
-  const _w=$('#tlw'),_sx=_w&&!firstScroll?_w.scrollLeft:null,_st=_w?_w.scrollTop:0,_sy=scrollY;
-  const p=cur,n=nDays(p),tdi=diff(p.admit,today());
+function tlBuild(p){const n=nDays(p),tdi=diff(p.admit,today());
   const isT=i=>i===tdi?' tdy':'';
   const span=`grid-column:2/span ${n}`;
   const tdOv=tdi>=0&&tdi<n?`<div class="td" style="--i:${tdi}"></div>`:'';
@@ -862,6 +869,10 @@ function renderPt(){
       const v=d[r.k]||'';const x=num(v);
       h+=`<button class="c${r.tx?' tx':' v'}${isT(i)}${v&&r.f&&x!=null?' '+r.f(x):''}${r.k==='scr'&&v?' '+akiCls(p,x):''}" data-cell="${r.k}" data-i="${i}" title="${esc(v)}">${esc(v)}</button>`}
   }
+  return{n,tdi,hd,h,hidden,ab}}
+function renderPt(){
+  const _w=$('#tlw'),_sx=_w&&!firstScroll?_w.scrollLeft:null,_st=_w?_w.scrollTop:0,_sy=scrollY;
+  const p=cur,{n,tdi,hd,h,hidden,ab}=tlBuild(p);
   const on=p.closed?[]:p.abx.filter(a=>pd(a.start)<=pd(today())&&(!a.end||pd(a.end)>=pd(today())));
   const lt=lastVal(p,'t'),ls=lastVal(p,'scr');const cc=ls?crcl(p,ls[1]):null;const dw=dosingWt(p);const b=bmi(p);
   const pos=p.cul.filter(c=>c.res==='pos'),pend=p.cul.filter(c=>c.res==='pend');
@@ -896,8 +907,8 @@ function renderPt(){
   fitCols();
   const w=$('#tlw');
   const thd=$('#tlhd');document.documentElement.style.setProperty('--toph',$('.top').offsetHeight+'px');
-  w.addEventListener('scroll',()=>{if(thd.scrollLeft!==w.scrollLeft)thd.scrollLeft=w.scrollLeft},{passive:true});
-  thd.addEventListener('scroll',()=>{if(w.scrollLeft!==thd.scrollLeft)w.scrollLeft=thd.scrollLeft},{passive:true});
+  document.querySelectorAll('.tlbox').forEach(bx=>{const a=bx.querySelector('.tlw'),c=bx.querySelector('.tlhd');a.addEventListener('scroll',()=>{if(c.scrollLeft!==a.scrollLeft)c.scrollLeft=a.scrollLeft},{passive:true});c.addEventListener('scroll',()=>{if(a.scrollLeft!==c.scrollLeft)a.scrollLeft=c.scrollLeft},{passive:true})});
+  app.querySelectorAll('details.prv').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)fitCols()}));
   if(_sx!=null){w.scrollLeft=_sx;scrollTo(0,_sy)}
   if(firstScroll){firstScroll=false;const cw=thd.querySelector('.dh').offsetWidth,lw=thd.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
   thd.scrollLeft=w.scrollLeft;
@@ -907,11 +918,12 @@ function renderPt(){
   if(pendingToday===p.id){pendingToday=null;dayMenu(Math.min(tdi,n-1))}
   if(p.closed){$('#reopen').onclick=()=>{delete p.closed;save();toast('เปิดเคสอีกครั้งแล้ว')};$('#readmit').onclick=()=>ptForm(null,histFrom(p))}else $('#closeC').onclick=()=>closeForm(p);
 }
-function fitCols(){const w=$('#tlw'),t=$('#tl'),t2=$('#tlh');if(!w||!t)return;t.style.removeProperty('--cw');if(t2)t2.style.removeProperty('--cw');const cs=getComputedStyle(t);const base=parseFloat(cs.getPropertyValue('--cw')),lw=parseFloat(cs.getPropertyValue('--lw')),n=+t.style.getPropertyValue('--n');const fit=Math.floor((w.clientWidth-lw-4)/n);if(fit>base){t.style.setProperty('--cw',Math.min(fit,220)+'px');if(t2)t2.style.setProperty('--cw',Math.min(fit,220)+'px')}}
+function fitCols(){document.querySelectorAll('.tlbox').forEach(bx=>{const w=bx.querySelector('.tlw'),ts=bx.querySelectorAll('.tl');if(!w||!ts.length)return;ts.forEach(t=>t.style.removeProperty('--cw'));const cs=getComputedStyle(ts[0]);const base=parseFloat(cs.getPropertyValue('--cw')),lw=parseFloat(cs.getPropertyValue('--lw')),n=+ts[0].style.getPropertyValue('--n');if(!w.clientWidth)return;const fit=Math.floor((w.clientWidth-lw-4)/n);if(fit>base)ts.forEach(t=>t.style.setProperty('--cw',Math.min(fit,220)+'px'))})}
 const rso=new ResizeObserver(()=>fitCols());rso.observe(document.body);
 
 /* ---------- events ---------- */
 app.addEventListener('click',e=>{
+  if(e.target.closest('.tlbox.ro')){e.stopPropagation();return}
   const t=e.target.closest('[data-imgday],[data-peopen],[data-pin],[data-unpin],[data-fd],[data-delpt],[data-dev],[data-adddev],[data-sup],[data-open],[data-today],[data-home],[data-addhome],[data-day],[data-abx],[data-cul],[data-cell],[data-trk],[data-trkadd],[data-addabx],[data-addcul],[data-bg]');if(!t)return;
   const d=t.dataset;
   if(d.open){location.hash='p-'+d.open;return}
@@ -1306,7 +1318,11 @@ function prevHtml(p){const ps=prevAdms(p);if(!ps.length)return'';const f=d=>th(d
       h+=x.startsWith('    ')?`<li class="sub">${esc(x.trim())}</li>`:`<li>${esc(x.replace(/^- /,''))}</li>`}
     cl();return h};
   return `<section class="prevs"><h2>Admit ครั้งก่อน <span class="mut" style="font-weight:400;font-size:16px">${ps.length} ครั้ง · HN ${esc(p.hn)}</span></h2>${ps.map((q,j)=>{const e=q.closed?q.closed.date:refD(q),los=diff(q.admit,e);
-    return `<details class="hist prv"${j===0?' open':''}><summary>${esc(f(q.admit))} – ${q.closed?esc(f(q.closed.date)):'ยังไม่ปิดเคส'} <small>${los} วัน${q.closed&&q.closed.out?' · '+esc(outName(q.closed.out)):''}${q.closed&&q.closed.dx?' · '+esc(q.closed.dx):''}</small></summary><div class="pbody">${body(q)}<button class="btn ghost sm" data-open="${esc(q.id)}">เปิดไทม์ไลน์รอบนี้</button></div></details>`}).join('')}</section>`}
+    const t=tlBuild(q);
+    return `<details class="hist prv"${j===0?' open':''}><summary>${esc(f(q.admit))} – ${q.closed?esc(f(q.closed.date)):'ยังไม่ปิดเคส'} <small>${los} วัน${q.closed&&q.closed.out?' · '+esc(outName(q.closed.out)):''}${q.closed&&q.closed.dx?' · '+esc(q.closed.dx):''}</small></summary><div class="ptl">
+      <div class="tlbox ro"><div class="tlhd"><div class="tl" style="--n:${t.n}">${t.hd}</div></div><div class="tlw"><div class="tl" style="--n:${t.n}">${t.h}</div></div></div>
+      <details class="ptx"><summary>ดูเป็นข้อความ (ยา ผลเพาะเชื้อ S/I/R รายวัน)</summary><div class="pbody">${body(q)}</div></details>
+      <button class="btn ghost sm" data-open="${esc(q.id)}">แก้ไขรอบนี้</button></div></details>`}).join('')}</section>`}
 function summary(){const L=sumLines(cur);
   const txt=L.join('\n');
   const fm=modal('สรุปเคส',`<pre class="sum" id="sumT"></pre>`,null,'<button type="button" class="btn em" id="cp">คัดลอก</button>');
