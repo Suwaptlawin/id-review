@@ -270,6 +270,15 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* iPad polish */
+.mnu{width:44px;height:44px;margin:-6px 4px -6px -8px;border:0;border-radius:12px;background:rgb(255 255 255/.16);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;flex:none}
+.mnu i{display:block;width:20px;height:2.5px;border-radius:2px;background:#fff}
+.mnu[aria-expanded=true]{background:rgb(255 255 255/.3)}
+.mpop{position:fixed;z-index:45;min-width:250px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 32px rgb(0 0 0/.2);display:grid}
+.mpop button{border:0;background:none;text-align:left;padding:12px 14px;min-height:48px;border-radius:10px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer}
+.mpop button:focus-visible,.mpop button:active{background:var(--soft)}
+@media(hover:hover){.mpop button:hover{background:var(--soft)}}
+.mpop button.rd{color:var(--rose)}
+.mpop hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
 .tlw{position:relative}
 .ied{position:absolute;z-index:4;margin:0;border:2px solid var(--em);border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;padding:6px 8px;text-align:center;box-shadow:0 4px 14px rgb(0 0 0/.18);min-height:36px}
 textarea.ied{text-align:left;font-weight:400;font-size:15px;line-height:1.35;height:auto;min-height:84px;resize:none}
@@ -338,7 +347,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--em);box-
 </style>
 </head>
 <body>
-<div class="top"><b>ID case review</b><small>ฉบับออฟไลน์ · ข้อมูลอยู่ใน iPad เครื่องนี้</small><span class="sp"></span><small id="sync">กำลังเชื่อมต่อที่เก็บข้อมูล…</small></div>
+<div class="top"><button type="button" id="mnu" class="mnu" aria-label="เมนู" aria-expanded="false" hidden><i></i><i></i><i></i></button><b>ID case review</b><small>ฉบับออฟไลน์ · ข้อมูลอยู่ใน iPad เครื่องนี้</small><span class="sp"></span><small id="sync">กำลังเชื่อมต่อที่เก็บข้อมูล…</small></div>
 <main class="wrap" id="app"></main>
 <datalist id="dl-freq"><option>OD</option><option>q24h</option><option>q12h</option><option>q8h</option><option>q6h</option><option>q4h</option><option>BID</option><option>TID</option><option>QID</option><option>stat</option><option>loading</option><option>continuous infusion</option><option>extended infusion q8h</option></datalist>
 <datalist id="dl-drug"><option>Ampicillin</option><option>Amox/clav</option><option>Cefazolin</option><option>Ceftriaxone</option><option>Ceftazidime</option><option>Cefepime</option><option>Pip/tazo</option><option>Cefoperazone/sulbactam</option><option>Meropenem</option><option>Imipenem</option><option>Ertapenem</option><option>Amikacin</option><option>Gentamicin</option><option>Ciprofloxacin</option><option>Levofloxacin</option><option>Co-trimoxazole</option><option>Colistin</option><option>Fosfomycin</option><option>Oxacillin</option><option>Vancomycin</option><option>Linezolid</option><option>Clindamycin</option><option>Erythromycin</option><option>Tigecycline</option><option>Ceftazidime/avibactam</option><option>Fluconazole</option></datalist>
@@ -739,7 +748,19 @@ const fmtN=v=>v==null?'':v.toLocaleString('en-US');
 
 /* ---------- views ---------- */
 function route(force){const h=force?'p-'+force:location.hash.slice(1);const p=h.startsWith('p-')?pts.find(x=>x.id===h.slice(2)):null;if(p!==cur){cur=p;firstScroll=true}render()}
-function render(){cur?renderPt():renderList()}
+function render(){mClose();cur?renderPt():renderList();$('#mnu').hidden=!cur}
+/* top-left menu on a patient page: the bottom actions without scrolling */
+function mClose(){const m=document.getElementById('mpop');if(m)m.remove();const b=document.getElementById('mnu');if(b)b.setAttribute('aria-expanded','false')}
+function mOpen(){if(!cur)return;mClose();const p=cur,b=$('#mnu');b.setAttribute('aria-expanded','true');
+  const it=[['back','← รายชื่อผู้ป่วยทั้งหมด'],['edit','แก้ไขข้อมูลผู้ป่วย'],['top','ขึ้นบนสุด'],['-'],['sum','สรุปเคส / คัดลอก']].concat(p.closed?[['reopen','เปิดเคสอีกครั้ง'],['readmit','Admit รอบใหม่']]:[['closeC','ปิดเคส']],[['-'],['del','ลบผู้ป่วย']]);
+  const r=b.getBoundingClientRect();
+  document.body.insertAdjacentHTML('beforeend',`<div id="mpop" class="mpop" role="menu" style="top:${Math.round(r.bottom+8)}px;left:${Math.round(Math.max(8,r.left))}px">${it.map(([k,l])=>k==='-'?'<hr>':`<button type="button" role="menuitem" data-mi="${k}"${k==='del'?' class="rd"':''}>${l}</button>`).join('')}</div>`);
+  const m=$('#mpop');m.querySelector('button').focus({preventScroll:true});
+  m.addEventListener('click',e=>{const k=(e.target.closest('[data-mi]')||{}).dataset;if(!k||!k.mi)return;mClose();
+    if(k.mi==='back')location.hash='';else if(k.mi==='edit')ptForm(cur);else if(k.mi==='top')scrollTo({top:0,behavior:'smooth'});
+    else if(k.mi==='del'){const d=app.querySelector('.acts.bot [data-delpt]');if(d)d.click()}else{const x=document.getElementById(k.mi);if(x)x.click()}})}
+document.addEventListener('click',e=>{if(e.target.closest('#mnu')){$('#mpop')?mClose():mOpen();return}if(!e.target.closest('#mpop'))mClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#mpop')){mClose();$('#mnu').focus()}});
 
 async function exportAll(){const ps=pts.filter(p=>!p.demo),img={};
   for(const p of ps)for(const x of p.img||[]){const o=await IMG.get(x.id);if(o)img[x.id]=o}
