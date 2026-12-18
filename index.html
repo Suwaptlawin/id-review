@@ -270,6 +270,18 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* iPad polish */
+.prevs{margin-top:28px}
+.prevs h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+details.prv{margin-bottom:10px}
+details.prv>summary{font-size:16px}
+.pbody{border-top:1px solid var(--line);padding:6px 18px 16px;columns:2 360px;column-gap:32px}
+.pbody h4{margin:14px 0 4px;font-size:14px;font-weight:800;color:var(--emd);break-after:avoid}
+.pbody h4 span{font-weight:600;color:var(--ink)}
+.pbody ul{list-style:none;margin:0;padding:0;font-size:14.5px;line-height:1.45}
+.pbody li{padding:2px 0;break-inside:avoid}
+.pbody li.sub{color:var(--mut);padding-left:14px;font-size:14px}
+.pbody .pdc{margin:10px 0 0;font-weight:600;column-span:all}
+.pbody .btn{margin-top:12px}
 .tlw{max-height:none!important;overflow-x:auto;overflow-y:hidden;border-top:0!important;border-radius:0 0 16px 16px!important}
 .tlhd{position:sticky;top:var(--toph,60px);z-index:6;overflow-x:auto;scrollbar-width:none;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 1px 0 var(--line)}
 .tlhd::-webkit-scrollbar{display:none}
@@ -879,6 +891,7 @@ function renderPt(){
   <div class="hb"><h2>ยากลับบ้าน</h2>${p.home.map(h=>`<button class="ent" data-home="${esc(h.id)}"><div class="x"><div class="t">${esc(h.drug||'ไม่ระบุยา')} ${esc(h.str||'')}</div><div class="k">${esc(homeTxt(h).split(' · ').slice(h.str?2:1).join(' · '))}${h.note?' · '+esc(h.note):''}</div></div></button>`).join('')}<button class="btn ghost" data-addhome="1">+ เพิ่มยากลับบ้าน</button></div>
   <details class="hist lists"><summary>ยาฆ่าเชื้อและผลเพาะเชื้อทั้งหมด <small>${ab.length} ยา · ${p.cul.length} ผลเพาะเชื้อ</small></summary><div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}</div>
   <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div></details>
+  ${prevHtml(p)}
   <div class="acts bot"><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
   fitCols();
   const w=$('#tlw');
@@ -1263,10 +1276,10 @@ function abxMenu(a,D0){if(!a)return;const D=D0&&pd(D0)>=pd(a.start)&&(!a.end||pd
   f.addEventListener('click',e=>{const b=e.target.closest('[data-rmr]');if(b){a.regs.splice(+b.dataset.rmr,1);save();abxMenu(a)}});
 }
 
-function summary(){const p=cur,L=[];const f=d=>th(d,{day:'numeric',month:'short'});const b=bmi(p),dw=dosingWt(p);
-  L.push(`HN ${p.hn}  ${p.name}`,`${[p.sex==='M'?'ชาย':p.sex==='F'?'หญิง':'',p.age&&p.age+' ปี',p.wt&&p.wt+' kg',p.ht&&p.ht+' cm',b&&'BMI '+b.toFixed(1)].filter(Boolean).join(', ')}`,`เตียง ${p.bed||'-'}  Admit ${f(p.admit)} (วันนี้ D${diff(p.admit,today())+1})`);
+function sumLines(p,brief){const L=[];const f=d=>th(d,{day:'numeric',month:'short'});const b=bmi(p),dw=dosingWt(p);
+  if(!brief)L.push(`HN ${p.hn}  ${p.name}`,`${[p.sex==='M'?'ชาย':p.sex==='F'?'หญิง':'',p.age&&p.age+' ปี',p.wt&&p.wt+' kg',p.ht&&p.ht+' cm',b&&'BMI '+b.toFixed(1)].filter(Boolean).join(', ')}`,`เตียง ${p.bed||'-'}  Admit ${f(p.admit)} (วันนี้ D${diff(p.admit,today())+1})`);
   if(p.closed)L.push(`D/C ${f(p.closed.date)} (${diff(p.admit,p.closed.date)} วัน)${p.closed.out?' · '+outName(p.closed.out):''}${p.closed.dx?' · Dx: '+p.closed.dx:''}${p.closed.note?' · '+p.closed.note:''}`);
-  BGV.forEach(([k,l,fn])=>{const v=fn(p);if(!v.length)return;if(k==='adm'||k==='atb'){L.push(l+':');v.forEach(x=>L.push('  - '+x))}else L.push(`${l}: ${v.join(', ')}`)});
+  if(!brief)BGV.forEach(([k,l,fn])=>{const v=fn(p);if(!v.length)return;if(k==='adm'||k==='atb'){L.push(l+':');v.forEach(x=>L.push('  - '+x))}else L.push(`${l}: ${v.join(', ')}`)});
   L.push('','ANTIBIOTICS');[...p.abx].sort((a,b)=>pd(a.start)-pd(b.start)).forEach(a=>{const e=dayOf(p,aEnd(p,a));L.push(`- ${a.drug} ${a.route}: ${f(a.start)} – ${a.end?f(a.end):p.closed?f(p.closed.date):'ปัจจุบัน'} (${diff(a.start,e)+1} วัน)${a.ind?'  ['+a.ind+']':''}`);a.regs.forEach(r=>L.push(`    ${f(r.from)}: ${[r.dose,r.freq].filter(Boolean).join(' ')||'-'}`))});if(!p.abx.length)L.push('- ไม่มี');
   if(p.home.length){L.push('','ยากลับบ้าน');p.home.forEach(h=>L.push('- '+homeTxt(h)+(h.note?' · '+h.note:'')))}
   for(const k of ['o2','rrt']){const l=supL(p,k);if(l.length){L.push('',k==='o2'?'การหายใจ / O₂':'RRT');l.forEach(x=>L.push(`- ${f(x.date)} (D${diff(p.admit,x.date)+1}): ${supLbl(p,x)}${x.note?' · '+x.note:''}`))}}
@@ -1280,7 +1293,21 @@ function summary(){const p=cur,L=[];const f=d=>th(d,{day:'numeric',month:'short'
     const pe=PE.filter(([k])=>d[k]).map(([k,l])=>l+': '+d[k].replace(/\n/g,'; '));if(pe.length)L.push('    PE: '+pe.join(' | '));
     if(d.note)L.push('    Note: '+d.note.replace(/\n/g,'; '))});
   if(bScr(p)||num(p.bg.bGfr)!=null)L.push('','Baseline: '+BGV[0][2](p)[0]);
-  if(dw)L.push('','CrCl: Cockcroft-Gault ใช้ '+dw.n+' '+dw.w.toFixed(1)+' kg');
+  if(dw&&!brief)L.push('','CrCl: Cockcroft-Gault ใช้ '+dw.n+' '+dw.w.toFixed(1)+' kg');
+  return L}
+/* earlier admissions of the same HN, newest first, shown in full under this one */
+function prevAdms(p){const hn=String(p.hn||'').trim().toLowerCase();if(!hn)return[];return pts.filter(z=>z!==p&&!z.demo&&String(z.hn||'').trim().toLowerCase()===hn&&pd(z.admit)<pd(p.admit)).sort((a,b)=>pd(b.admit)-pd(a.admit))}
+function prevHtml(p){const ps=prevAdms(p);if(!ps.length)return'';const f=d=>th(d,{day:'numeric',month:'short',year:'2-digit'});
+  const body=q=>{const L=sumLines(q,true);let h='',open=false;const cl=()=>{if(open){h+='</ul>';open=false}};
+    for(const x of L){if(!x.trim()){cl();continue}
+      if(/^(ANTIBIOTICS|CULTURES|ยากลับบ้าน|การหายใจ \/ O₂|RRT|สาย \/ อุปกรณ์|รายวัน|Baseline:|รูปภาพ:)/.test(x)){cl();const [hd,...rest]=x.split(': ');h+=`<h4>${esc(hd==='ANTIBIOTICS'?'ยาฆ่าเชื้อ':hd==='CULTURES'?'ผลเพาะเชื้อ':hd)}${rest.length?` <span>${esc(rest.join(': '))}</span>`:''}</h4>`;continue}
+      if(x.startsWith('D/C ')){cl();h+=`<p class="pdc">${esc(x)}</p>`;continue}
+      if(!open){h+='<ul>';open=true}
+      h+=x.startsWith('    ')?`<li class="sub">${esc(x.trim())}</li>`:`<li>${esc(x.replace(/^- /,''))}</li>`}
+    cl();return h};
+  return `<section class="prevs"><h2>Admit ครั้งก่อน <span class="mut" style="font-weight:400;font-size:16px">${ps.length} ครั้ง · HN ${esc(p.hn)}</span></h2>${ps.map((q,j)=>{const e=q.closed?q.closed.date:refD(q),los=diff(q.admit,e);
+    return `<details class="hist prv"${j===0?' open':''}><summary>${esc(f(q.admit))} – ${q.closed?esc(f(q.closed.date)):'ยังไม่ปิดเคส'} <small>${los} วัน${q.closed&&q.closed.out?' · '+esc(outName(q.closed.out)):''}${q.closed&&q.closed.dx?' · '+esc(q.closed.dx):''}</small></summary><div class="pbody">${body(q)}<button class="btn ghost sm" data-open="${esc(q.id)}">เปิดไทม์ไลน์รอบนี้</button></div></details>`}).join('')}</section>`}
+function summary(){const L=sumLines(cur);
   const txt=L.join('\n');
   const fm=modal('สรุปเคส',`<pre class="sum" id="sumT"></pre>`,null,'<button type="button" class="btn em" id="cp">คัดลอก</button>');
   fm.querySelector('#sumT').textContent=txt;
