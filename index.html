@@ -270,6 +270,14 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* iPad polish */
+.tlw{max-height:none!important;overflow-x:auto;overflow-y:hidden;border-top:0!important;border-radius:0 0 16px 16px!important}
+.tlhd{position:sticky;top:var(--toph,60px);z-index:6;overflow-x:auto;scrollbar-width:none;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 1px 0 var(--line)}
+.tlhd::-webkit-scrollbar{display:none}
+.tlhd .dh{position:static}
+.tlhd .corner{position:sticky;left:0;top:auto}
+.hb{margin-top:8px}
+details.lists{margin-top:22px}
+details.lists>.rev{padding:12px 16px 16px;border-top:1px solid var(--line)}
 .mnu{width:44px;height:44px;margin:-6px 4px -6px -8px;border:0;border-radius:12px;background:rgb(255 255 255/.16);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;flex:none}
 .mnu i{display:block;width:20px;height:2.5px;border-radius:2px;background:#fff}
 .mnu[aria-expanded=true]{background:rgb(255 255 255/.3)}
@@ -438,17 +446,15 @@ let ed=null;
 function inlineEd(cell){const w=document.getElementById('tlw');if(!w||!cur)return;
   if(ed){const o=ed.el;ed=null;o.remove()}
   const k=cell.dataset.cell,i=+cell.dataset.i,r=ROWS.find(x=>x.k===k),D=dayOf(cur,i),tx=!!r.tx;
-  const lw=(w.querySelector('.corner')||{}).offsetWidth||0,hh=(w.querySelector('.dh')||{}).offsetHeight||0;
+  const lw=parseFloat(getComputedStyle(w.querySelector('.tl')).getPropertyValue('--lw'))||0;
   if(cell.offsetLeft-lw<w.scrollLeft)w.scrollLeft=cell.offsetLeft-lw;
   else if(cell.offsetLeft+cell.offsetWidth>w.scrollLeft+w.clientWidth)w.scrollLeft=cell.offsetLeft+cell.offsetWidth-w.clientWidth;
-  if(cell.offsetTop-hh<w.scrollTop)w.scrollTop=cell.offsetTop-hh;
-  else if(cell.offsetTop+cell.offsetHeight>w.scrollTop+w.clientHeight)w.scrollTop=cell.offsetTop+cell.offsetHeight-w.clientHeight;
   const el=document.createElement(tx?'textarea':'input');el.id='ied';el.className='ied'+(tx?' tx':'');
   if(!tx)el.inputMode='decimal';el.enterKeyHint='next';el.autocomplete='off';el.setAttribute('autocorrect','off');
   el.value=(cur.days[D]||{})[k]||'';el.setAttribute('aria-label',r.l+' D'+(i+1));el.placeholder=r.u||r.l;
   const wd=tx?Math.max(cell.offsetWidth,280):Math.max(cell.offsetWidth,96);
   el.style.left=Math.max(lw+w.scrollLeft,Math.min(cell.offsetLeft,w.scrollLeft+w.clientWidth-wd))+'px';el.style.top=cell.offsetTop+'px';el.style.width=wd+'px';el.style.minHeight=(tx?Math.max(84,cell.offsetHeight):cell.offsetHeight)+'px';
-  w.appendChild(el);el.focus({preventScroll:true});const rc=el.getBoundingClientRect();if(rc.bottom>innerHeight-8||rc.top<60)el.scrollIntoView({block:'nearest'});try{el.select()}catch(e){}
+  w.appendChild(el);if(el.offsetTop+el.offsetHeight>w.scrollHeight-2)el.style.top=Math.max(0,cell.offsetTop+cell.offsetHeight-el.offsetHeight)+'px';el.focus({preventScroll:true});const rc=el.getBoundingClientRect(),hb=$('#tlhd').getBoundingClientRect().bottom;if(rc.bottom>innerHeight-8)scrollBy(0,rc.bottom-innerHeight+16);else if(rc.top<hb+4)scrollBy(0,rc.top-hb-8);try{el.select()}catch(e){}
   const me={el,k,i,D,cell,r};ed=me;
   const commit=()=>{const v=el.value.trim(),o=cur.days[D]||(cur.days[D]={});if((o[k]||'')===v)return;if(v)o[k]=v;else delete o[k];put(cur);
     cell.textContent=v;cell.title=v;cell.classList.remove('hi','hi2','mid');const x=num(v);if(v&&r.f&&x!=null){const c=r.f(x);if(c)cell.classList.add(c)}if(k==='scr'&&v){const c=akiCls(cur,x);if(c)cell.classList.add(c)}me.changed=1};
@@ -799,7 +805,8 @@ function renderPt(){
   const isT=i=>i===tdi?' tdy':'';
   const span=`grid-column:2/span ${n}`;
   const tdOv=tdi>=0&&tdi<n?`<div class="td" style="--i:${tdi}"></div>`:'';
-  let h=`<div class="corner">Day</div>`+Array.from({length:n},(_,i)=>`<button class="dh${isT(i)}" data-day="${i}" title="เลือกสิ่งที่จะกรอกของวันนี้"><b>D${i+1}</b>${esc(dm(dayOf(p,i)))}</button>`).join('');
+  const hd=`<div class="corner">Day</div>`+Array.from({length:n},(_,i)=>`<button class="dh${isT(i)}" data-day="${i}" title="เลือกสิ่งที่จะกรอกของวันนี้"><b>D${i+1}</b>${esc(dm(dayOf(p,i)))}</button>`).join('');
+  let h='';
   /* antibiotics */
   const ab=[...p.abx].sort((a,b)=>pd(a.start)-pd(b.start));
   h+=`<button class="gh" data-addabx="-1">ยาฆ่าเชื้อ (ATB)<i>+</i></button><div class="gf" data-trkadd="abx" style="${span}"></div>`;
@@ -864,26 +871,30 @@ function renderPt(){
    ${BGV.map(([k,l,fn])=>{const v=fn(p);return `<div class="hrow" data-bg="${k}"><span>${l}</span><div>${v.length?v.map(esc).join(k==='dx'?', ':'<br>'):'<span class="mut" style="font-weight:400">— แตะเพื่อเพิ่ม</span>'}</div></div>`}).join('')}
    <div class="hrow"><span></span><div><button class="btn ghost sm" data-bg="1">แก้ไขประวัติผู้ป่วย</button></div></div>
   </details>
-  <div class="tlw" id="tlw"><div class="tl" id="tl" style="--n:${n}">${h}</div></div>
+  <div class="tlbox"><div class="tlhd" id="tlhd"><div class="tl" id="tlh" style="--n:${n}">${hd}</div></div><div class="tlw" id="tlw"><div class="tl" id="tl" style="--n:${n}">${h}</div></div></div>
   ${(()=>{const hk=hidden.map(x=>x[0]);const C=[['o2','การหายใจ / O₂'],['rrt','RRT'],['dev','สาย / อุปกรณ์'],['img','รูปภาพ'],['t,ev,sx','ไข้ / อาการ'],['scr,egfr','SCr / CrCl / eGFR'],['wbc,pmn,anc','CBC'],['lac','Lactate'],['ua','UA'],['gs','Gram stain'],['cxr','CXR'],['lab','Lab อื่นๆ'],['PE','PE'],['note','Note / plan']].map(([ks,l])=>[ks==='PE'?['PE']:ks.split(',').filter(k=>hk.includes(k)),l]).filter(c=>c[0].length&&(c[0][0]!=='PE'||PE.some(x=>hk.includes(x[0]))));
    const peH=PE.filter(x=>hk.includes(x[0]));
    return C.length?`<div class="addrow"><span>+ เพิ่มแถว</span>${C.map(([ks,l])=>ks[0]==='PE'?(peOpen?`<span class="pegrp"><button data-peopen="1" class="on">PE ▾</button>${peH.map(([k,lb])=>`<button data-pin="${k}">${esc(lb)}</button>`).join('')}</span>`:`<button data-peopen="1">PE ▸</button>`):`<button data-pin="${esc(ks.join(','))}">${esc(l)}</button>`).join('')}</div>`:''})()}
   <p class="hint">แตะช่องค่าแล็บ / ไข้ / ข้อความ เพื่อพิมพ์ในตารางได้เลย กด Enter ไปวันถัดไป · แตะหัววันเพื่อกรอกแบบฟอร์มเต็ม · แตะช่องว่างในแถวเพื่อเพิ่ม · แตะวันใดบนแถบ เพื่อเปลี่ยน / หยุด / ถอด ตั้งแต่วันนั้น</p>
-  <div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}
-  <h2 style="margin-top:22px">ยากลับบ้าน</h2>${p.home.map(h=>`<button class="ent" data-home="${esc(h.id)}"><div class="x"><div class="t">${esc(h.drug||'ไม่ระบุยา')} ${esc(h.str||'')}</div><div class="k">${esc(homeTxt(h).split(' · ').slice(h.str?2:1).join(' · '))}${h.note?' · '+esc(h.note):''}</div></div></button>`).join('')}<button class="btn ghost" data-addhome="1">+ เพิ่มยากลับบ้าน</button></div>
-  <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div>
+  <div class="hb"><h2>ยากลับบ้าน</h2>${p.home.map(h=>`<button class="ent" data-home="${esc(h.id)}"><div class="x"><div class="t">${esc(h.drug||'ไม่ระบุยา')} ${esc(h.str||'')}</div><div class="k">${esc(homeTxt(h).split(' · ').slice(h.str?2:1).join(' · '))}${h.note?' · '+esc(h.note):''}</div></div></button>`).join('')}<button class="btn ghost" data-addhome="1">+ เพิ่มยากลับบ้าน</button></div>
+  <details class="hist lists"><summary>ยาฆ่าเชื้อและผลเพาะเชื้อทั้งหมด <small>${ab.length} ยา · ${p.cul.length} ผลเพาะเชื้อ</small></summary><div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}</div>
+  <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div></details>
   <div class="acts bot"><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
   fitCols();
   const w=$('#tlw');
-  if(_sx!=null){w.scrollLeft=_sx;w.scrollTop=_st;scrollTo(0,_sy)}
-  if(firstScroll){firstScroll=false;const cw=w.querySelector('.dh').offsetWidth,lw=w.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
+  const thd=$('#tlhd');document.documentElement.style.setProperty('--toph',$('.top').offsetHeight+'px');
+  w.addEventListener('scroll',()=>{if(thd.scrollLeft!==w.scrollLeft)thd.scrollLeft=w.scrollLeft},{passive:true});
+  thd.addEventListener('scroll',()=>{if(w.scrollLeft!==thd.scrollLeft)w.scrollLeft=thd.scrollLeft},{passive:true});
+  if(_sx!=null){w.scrollLeft=_sx;scrollTo(0,_sy)}
+  if(firstScroll){firstScroll=false;const cw=thd.querySelector('.dh').offsetWidth,lw=thd.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
+  thd.scrollLeft=w.scrollLeft;
   $('#back').onclick=()=>{location.hash=''};
   $('#sum').onclick=summary;
   if(!p.closed){app.insertAdjacentHTML('beforeend',`<button class="btn em fab" id="fab">+ กรอกวันนี้ D${tdi+1}</button>`);$('#fab').onclick=()=>dayMenu(Math.min(tdi,n-1))}
   if(pendingToday===p.id){pendingToday=null;dayMenu(Math.min(tdi,n-1))}
   if(p.closed){$('#reopen').onclick=()=>{delete p.closed;save();toast('เปิดเคสอีกครั้งแล้ว')};$('#readmit').onclick=()=>ptForm(null,histFrom(p))}else $('#closeC').onclick=()=>closeForm(p);
 }
-function fitCols(){const w=$('#tlw'),t=$('#tl');if(!w||!t)return;t.style.removeProperty('--cw');const cs=getComputedStyle(t);const base=parseFloat(cs.getPropertyValue('--cw')),lw=parseFloat(cs.getPropertyValue('--lw')),n=+t.style.getPropertyValue('--n');const fit=Math.floor((w.clientWidth-lw-4)/n);if(fit>base)t.style.setProperty('--cw',Math.min(fit,220)+'px')}
+function fitCols(){const w=$('#tlw'),t=$('#tl'),t2=$('#tlh');if(!w||!t)return;t.style.removeProperty('--cw');if(t2)t2.style.removeProperty('--cw');const cs=getComputedStyle(t);const base=parseFloat(cs.getPropertyValue('--cw')),lw=parseFloat(cs.getPropertyValue('--lw')),n=+t.style.getPropertyValue('--n');const fit=Math.floor((w.clientWidth-lw-4)/n);if(fit>base){t.style.setProperty('--cw',Math.min(fit,220)+'px');if(t2)t2.style.setProperty('--cw',Math.min(fit,220)+'px')}}
 const rso=new ResizeObserver(()=>fitCols());rso.observe(document.body);
 
 /* ---------- events ---------- */
