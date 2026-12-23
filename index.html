@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>ID case review</title>
-<meta name="claude:search" content="A ward flowsheet for reviewing infectious disease cases. Enter a patient's HN, bed, admit date, sex, age, weight, height, underlying diseases from a pick list, past infections by date, source and organism, past admissions and past antibiotic courses with day counts, and a day-by-day grid runs from admission to today. Tap any cell to record fever, symptoms, creatinine, CBC, lactate, urinalysis with normal ranges, Gram stain by specimen and morphology, chest X-ray and physical exam by system; creatinine clearance and ANC are calculated automatically. Antibiotic courses show as bars with dose changes, discharge antibiotics calculate days from tablets, cases can be closed and readmitted by HN with history carried over, cultures by specimen source with susceptibilities, photos such as Gram stains or wounds can be attached to a day, and lab values and notes can be typed straight into the grid.">
+<meta name="claude:search" content="A ward flowsheet for reviewing infectious disease cases. Enter a patient's HN, bed, admit date, sex, age, weight, height, underlying diseases from a pick list, past infections by date, source and organism, past admissions and past antibiotic courses with day counts, and a day-by-day grid runs from admission to today. Tap any cell to record fever, symptoms, creatinine, CBC, lactate, urinalysis with normal ranges, Gram stain by specimen and morphology, chest X-ray and physical exam by system; creatinine clearance and ANC are calculated automatically. Antibiotic courses show as bars with dose changes, discharge antibiotics calculate days from tablets, cases can be closed and readmitted by HN with history carried over, cultures by specimen source with susceptibilities, photos such as Gram stains or wounds can be attached to a day, lab values and notes can be typed straight into the grid, and the timeline or a text summary can be printed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
 <style>
@@ -269,6 +269,44 @@ pre.sum{white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:1
 @media(max-width:760px){.rev{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){:root{--cw:88px;--lw:104px}.lrow,.lrow.inf{grid-template-columns:minmax(0,1fr) 40px}.lrow .mini{grid-column:1/-1}.lrow .wide{order:-1}.lrow .days{text-align:left}.lab{padding:5px 7px}.gh{padding:5px 7px}.ph .acts{margin-left:0}.pe{grid-template-columns:72px minmax(0,1fr) auto}.bg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+#psum,.ponly{display:none}
+@media print{
+:root{color-scheme:light!important}
+@page{size:A4 landscape;margin:10mm}
+html,body{background:#fff!important;font-size:11px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important}
+.top,.fab,.mpop,.ov,.toast,.acts,.addrow,.hint,#back,.stat,.alerts details,.unpin,.gh i,.emp,.ptx,.ptl>.btn,.ctoday,.cdel,#ied{display:none!important}
+.wrap{max-width:none;padding:0}
+.ponly{display:block;font-size:11px;margin:0 0 6px}
+.ph .tag{display:none}
+h1{font-size:20px}
+.ph{margin-bottom:6px}
+.alerts .pa{font-size:11px;padding:3px 8px}
+details.hist:not([open]):not(.prv){display:none}
+.tlbox{break-inside:auto}
+.tlhd{position:static!important;border-radius:8px 8px 0 0}
+.tlw,.tlhd{overflow:visible!important;border-color:#bbb!important}
+.tl{width:100%!important;--lw:96px!important;grid-template-columns:var(--lw) repeat(var(--n),minmax(0,1fr))!important}
+.trk{grid-template-columns:repeat(var(--n),minmax(0,1fr))!important;background:none!important;grid-auto-rows:minmax(20px,auto)}
+.td{display:none}
+.lab,.gh,.corner,.gf{position:static!important;font-size:10px;padding:3px 5px}
+.lab small{font-size:9px}
+.dh{padding:3px 1px;font-size:9px}.dh b{font-size:11px}
+.c{min-height:22px;font-size:10px;padding:2px 3px}
+.c.tx{-webkit-line-clamp:4}
+.bar,.spl{height:20px}.seg,.spl{font-size:9px;padding:0 4px}
+.it{font-size:9px;padding:2px 3px}
+.gh,.lab,.c,.trk{break-inside:avoid}
+.prevs h2{font-size:15px;break-before:page}
+html.p-sum body>*:not(#psum){display:none!important}
+html.p-sum #psum{display:block}
+#psum{page:sum}
+@page sum{size:A4 portrait;margin:14mm}
+#psum h1{font-size:18px;margin:0 0 8px}
+#psum pre{white-space:pre-wrap;font:11.5px/1.45 'IBM Plex Sans Thai',system-ui,sans-serif;margin:0}
+#psum p{color:#555;font-size:10px;margin-top:10px}
+}
 /* iPad polish */
 .ptl{border-top:1px solid var(--line);padding:12px 12px 14px;display:grid;gap:10px;justify-items:start}
 .ptl>.tlbox{width:100%}
@@ -779,12 +817,12 @@ function render(){mClose();cur?renderPt():renderList();$('#mnu').hidden=!cur}
 /* top-left menu on a patient page: the bottom actions without scrolling */
 function mClose(){const m=document.getElementById('mpop');if(m)m.remove();const b=document.getElementById('mnu');if(b)b.setAttribute('aria-expanded','false')}
 function mOpen(){if(!cur)return;mClose();const p=cur,b=$('#mnu');b.setAttribute('aria-expanded','true');
-  const it=[['back','← รายชื่อผู้ป่วยทั้งหมด'],['edit','แก้ไขข้อมูลผู้ป่วย'],['top','ขึ้นบนสุด'],['-'],['sum','สรุปเคส / คัดลอก']].concat(p.closed?[['reopen','เปิดเคสอีกครั้ง'],['readmit','Admit รอบใหม่']]:[['closeC','ปิดเคส']],[['-'],['del','ลบผู้ป่วย']]);
+  const it=[['back','← รายชื่อผู้ป่วยทั้งหมด'],['edit','แก้ไขข้อมูลผู้ป่วย'],['top','ขึ้นบนสุด'],['-'],['sum','สรุปเคส / คัดลอก'],['print','พิมพ์ไทม์ไลน์'],['printSum','พิมพ์สรุปเคส (ข้อความ)']].concat(p.closed?[['reopen','เปิดเคสอีกครั้ง'],['readmit','Admit รอบใหม่']]:[['closeC','ปิดเคส']],[['-'],['del','ลบผู้ป่วย']]);
   const r=b.getBoundingClientRect();
   document.body.insertAdjacentHTML('beforeend',`<div id="mpop" class="mpop" role="menu" style="top:${Math.round(r.bottom+8)}px;left:${Math.round(Math.max(8,r.left))}px">${it.map(([k,l])=>k==='-'?'<hr>':`<button type="button" role="menuitem" data-mi="${k}"${k==='del'?' class="rd"':''}>${l}</button>`).join('')}</div>`);
   const m=$('#mpop');m.querySelector('button').focus({preventScroll:true});
   m.addEventListener('click',e=>{const k=(e.target.closest('[data-mi]')||{}).dataset;if(!k||!k.mi)return;mClose();
-    if(k.mi==='back')location.hash='';else if(k.mi==='edit')ptForm(cur);else if(k.mi==='top')scrollTo({top:0,behavior:'smooth'});
+    if(k.mi==='back')location.hash='';else if(k.mi==='edit')ptForm(cur);else if(k.mi==='top')scrollTo({top:0,behavior:'smooth'});else if(k.mi==='print')printTl();else if(k.mi==='printSum')printSum();
     else if(k.mi==='del'){const d=app.querySelector('.acts.bot [data-delpt]');if(d)d.click()}else{const x=document.getElementById(k.mi);if(x)x.click()}})}
 document.addEventListener('click',e=>{if(e.target.closest('#mnu')){$('#mpop')?mClose():mOpen();return}if(!e.target.closest('#mpop'))mClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#mpop')){mClose();$('#mnu').focus()}});
@@ -881,6 +919,7 @@ function renderPt(){
   <div class="meta">${p.ward?`<span>Ward <b>${esc(p.ward)}</b></span>`:''}<span>เตียง <b>${esc(p.bed||'-')}</b></span><span>Admit <b>${esc(th(p.admit,{day:'numeric',month:'short',year:'numeric'}))}</b></span>${p.closed?`<span>D/C <b>${esc(th(p.closed.date,{day:'numeric',month:'short',year:'numeric'}))}</b> · ${diff(p.admit,p.closed.date)} วัน</span><span class="tag ${p.closed.out==='dead'?'r':''}">ปิดเคส${p.closed.out?' · '+esc(outName(p.closed.out)):''}</span>`:`<span>วันนี้ <b>D${tdi+1}</b></span>`}${p.demo||p.sample?'<span class="tag r">ผู้ป่วยตัวอย่าง · แก้ได้และบันทึกจริง · ลบได้ที่ปุ่มล่างสุด</span>':''}</div></div>
 </div>
   ${(()=>{const A=alerts(p);if(!A.length)return '';const top=A.filter(a=>a[0]==='r').concat(A.filter(a=>a[0]!=='r'));return `<div class="alerts">${alertHtml(top.slice(0,2),'pa')}${top.length>2?`<details><summary>+ แจ้งเตือนอีก ${top.length-2} ข้อ</summary><div class="alerts" style="margin:4px 0 0">${alertHtml(top.slice(2),'pa')}</div></details>`:''}</div>`})()}
+  <div class="ponly">${esc(demo)}${p.bg.allergy?' · <b>แพ้ยา: '+esc(p.bg.allergy)+'</b>':''}${dxList(p).length?' · '+esc(dxList(p).join(', ')):''}${bScr(p)?' · Baseline SCr '+esc(p.bg.bScr):''}${dw?' · CrCl ใช้ '+esc(dw.n)+' '+dw.w.toFixed(1)+' kg':''} · พิมพ์ ${esc(th(today(),{day:'numeric',month:'short',year:'numeric'}))}</div>
   <div class="stat">
    ${p.bg.allergy?`<button data-bg="allergy" class="al"><span>แพ้ยา</span><b>${esc(p.bg.allergy)}</b></button>`:''}
    ${p.closed?`<button data-addhome="1"><span>ยากลับบ้าน</span><b>${p.home.length?esc(p.home.map(h=>h.drug+(homeDays(h)!=null?' '+homeDays(h)+' วัน':'')).join(', ')):'—'}</b></button>`:on.length?on.map(a=>`<button data-abx="${esc(a.id)}"><span>ยาที่ให้อยู่</span><b>${esc(a.drug)} D${diff(a.start,today())+1}</b></button>`).join(''):''}
@@ -903,7 +942,7 @@ function renderPt(){
   <details class="hist lists"><summary>ยาฆ่าเชื้อและผลเพาะเชื้อทั้งหมด <small>${ab.length} ยา · ${p.cul.length} ผลเพาะเชื้อ</small></summary><div class="rev"><div><h2>ยาฆ่าเชื้อทั้งหมด</h2>${ab.map(a=>{const e=dayOf(p,aEnd(p,a));return `<button class="ent" data-abx="${esc(a.id)}"><div class="x"><div class="t">${esc(a.drug)} ${esc(a.route)}</div><div class="k">${esc(dm(a.start))} – ${a.end?esc(dm(a.end)):p.closed?esc(dm(p.closed.date)):'ปัจจุบัน'} · ${diff(a.start,e)+1} วัน${a.ind?' · '+esc(a.ind):''}</div><div class="k">${a.regs.map(r=>esc(dm(r.from))+': '+esc([r.dose,r.freq].filter(Boolean).join(' ')||'-')).join(' → ')}</div></div></button>`}).join('')||'<p class="none">ยังไม่มี</p>'}</div>
   <div><h2>ผลเพาะเชื้อทั้งหมด</h2>${[...p.cul].sort((a,b)=>pd(a.date)-pd(b.date)).map(c=>`<button class="ent" data-cul="${esc(c.id)}"><div class="x"><div class="t">${esc(dm(c.date))} · ${esc(srcName(c.src))} ${esc(c.spec||'')} · <span style="color:${c.res==='pos'?'var(--rose)':'inherit'}">${esc(c.res==='pos'?(c.org||'Growth'):resName(c.res))}</span> ${c.flags.map(f=>`<span class="tag r">${esc(f)}</span>`).join('')}</div>${c.sus.length?`<div class="sus">${c.sus.map(s=>`<span class="${esc(s[1])}">${esc(s[0])} ${esc(s[1])}</span>`).join('')}</div>`:''}${interpTxt(c)?`<div class="k" style="color:var(--rose);font-weight:600">${esc(interpTxt(c))}</div>`:''}${c.note||c.rep?`<div class="k">${c.rep?'รายงาน '+esc(dm(c.rep)):''}${c.note&&c.rep?' · ':''}${esc(c.note||'')}</div>`:''}</div></button>`).join('')||'<p class="none">ยังไม่มี</p>'}</div></div></details>
   ${prevHtml(p)}
-  <div class="acts bot"><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
+  <div class="acts bot"><button class="btn ghost" id="prt">พิมพ์</button><button class="btn em" id="sum">สรุปเคส / คัดลอก</button>${p.closed?'<button class="btn ghost" id="reopen">เปิดเคสอีกครั้ง</button><button class="btn pri" id="readmit">Admit รอบใหม่</button>':'<button class="btn pri" id="closeC">ปิดเคส</button>'}<button class="btn ghost" data-delpt="${esc(p.id)}" style="color:var(--rose)">ลบผู้ป่วย</button></div>`;
   fitCols();
   const w=$('#tlw');
   const thd=$('#tlhd');document.documentElement.style.setProperty('--toph',$('.top').offsetHeight+'px');
@@ -913,7 +952,7 @@ function renderPt(){
   if(firstScroll){firstScroll=false;const cw=thd.querySelector('.dh').offsetWidth,lw=thd.querySelector('.corner').offsetWidth;w.scrollLeft=Math.max(0,lw+(tdi+1)*cw-w.clientWidth+cw)}
   thd.scrollLeft=w.scrollLeft;
   $('#back').onclick=()=>{location.hash=''};
-  $('#sum').onclick=summary;
+  $('#sum').onclick=summary;$('#prt').onclick=()=>{const f=modal('พิมพ์',`<div class="menu"><button type="button" class="add c" id="pT">ไทม์ไลน์<small>ตารางรายวันแนวนอน ตามที่เห็นบนจอ รวม admit ครั้งก่อนที่เปิดไว้</small></button><button type="button" class="add c" id="pS">สรุปเคส<small>ข้อความเต็ม ยา ผลเพาะเชื้อ S/I/R รายวัน</small></button></div>`);f.querySelector('#pT').onclick=()=>{close();setTimeout(printTl,250)};f.querySelector('#pS').onclick=()=>{close();setTimeout(printSum,250)}};
   if(!p.closed){app.insertAdjacentHTML('beforeend',`<button class="btn em fab" id="fab">+ กรอกวันนี้ D${tdi+1}</button>`);$('#fab').onclick=()=>dayMenu(Math.min(tdi,n-1))}
   if(pendingToday===p.id){pendingToday=null;dayMenu(Math.min(tdi,n-1))}
   if(p.closed){$('#reopen').onclick=()=>{delete p.closed;save();toast('เปิดเคสอีกครั้งแล้ว')};$('#readmit').onclick=()=>ptForm(null,histFrom(p))}else $('#closeC').onclick=()=>closeForm(p);
@@ -1323,6 +1362,12 @@ function prevHtml(p){const ps=prevAdms(p);if(!ps.length)return'';const f=d=>th(d
       <div class="tlbox ro"><div class="tlhd"><div class="tl" style="--n:${t.n}">${t.hd}</div></div><div class="tlw"><div class="tl" style="--n:${t.n}">${t.h}</div></div></div>
       <details class="ptx"><summary>ดูเป็นข้อความ (ยา ผลเพาะเชื้อ S/I/R รายวัน)</summary><div class="pbody">${body(q)}</div></details>
       <button class="btn ghost sm" data-open="${esc(q.id)}">แก้ไขรอบนี้</button></div></details>`}).join('')}</section>`}
+/* printing: the page itself in landscape (timeline squeezed to the paper), or the case summary as plain text */
+function doPrint(cls){document.documentElement.classList.add(cls);const done=()=>{document.documentElement.classList.remove(cls);const x=document.getElementById('psum');if(x)x.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);
+  try{window.print()}catch(e){done();toast('พิมพ์จากหน้านี้ไม่ได้ ลองใช้ปุ่มแชร์ → พิมพ์')}
+  setTimeout(()=>{if(document.documentElement.classList.contains(cls)&&!matchMedia('print').matches)done()},60000)}
+function printTl(){if(!cur)return;doPrint('p-tl')}
+function printSum(){if(!cur)return;const d=document.createElement('div');d.id='psum';const h=document.createElement('h1');h.textContent='สรุปเคส · HN '+cur.hn+(cur.name?' · '+cur.name:'');const pr=document.createElement('pre');pr.textContent=sumLines(cur).join('\n');const ft=document.createElement('p');ft.textContent='พิมพ์ '+th(today(),{day:'numeric',month:'short',year:'numeric'});d.append(h,pr,ft);document.body.appendChild(d);doPrint('p-sum')}
 function summary(){const L=sumLines(cur);
   const txt=L.join('\n');
   const fm=modal('สรุปเคส',`<pre class="sum" id="sumT"></pre>`,null,'<button type="button" class="btn em" id="cp">คัดลอก</button>');
